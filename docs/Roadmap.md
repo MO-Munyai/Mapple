@@ -8,7 +8,7 @@ Current version: **v0.1.8**. The compiler pipeline is complete for a small subse
 |---|---|---|
 | Lexer | `src/lexer.py` | Done for the current subset. Greedy `::` / `;;`, line and column tracking, dedicated errors for unterminated strings, bad chars and malformed numbers. |
 | Parser | `src/parser.py` | Done for declarations, assignment, print, `+`, calls and conversions. `func` / `class` are parsed into placeholders that the analyzer rejects as not implemented. |
-| Semantic analysis | `src/semantic_analyzer.py` | Done for the current subset. Declaration before use, initialization tracking, type matching, `int` to `num` widening, conversion table, callability. |
+| Semantic analysis | `src/semantic_analyzer.py` | Done for the current subset. Declaration before use, initialization tracking, exact type matching (no implicit conversion), conversion table, callability. |
 | Code generation | `src/code_generator.py` | Done for the current subset. Transpiles to Python 3. |
 | CLI | `src/main.py`, `src/process_control.py`, `mppl`, `mppl.bat` | Done. `run`, `pause`, `resume`, `stop`, `--show-python`, `--version`, `--doctor`. Programs run in memory with no output file. Installers for Windows and macOS. |
 
@@ -32,17 +32,17 @@ The README has the detailed scope and completion criteria for each phase.
 - `print(expr);`
 - `input()` / `input("prompt")`
 - Conversions: `.int`, `.num`, `.str`, `.bool` (from `str`), `.char` (from `str`, emitted unchanged)
-- Arithmetic: `+ - * / %`, unary `-`, parentheses, precedence and left associativity. Both operands must have the same type (`int` / `int` is integer division)
-- `int` widens to `num` in declarations and assignments, but not inside expressions
+- Arithmetic: `+ - * / %`, unary `-`, parentheses, precedence and left associativity. Both operands must have the same type. `int / int` truncates toward zero and `%` takes the sign of the left operand, as in Java
+- No implicit conversion anywhere: `let num x = 5;` and `int + num` are errors
 - Literals: `int`, `num`, `str`, `char` (print only)
 - `//` comments
 - CLI: `mppl run|pause|resume|stop <file>.mp`; programs run as a child process with no generated file on disk
 
 ## Hardening Backlog (Phase 5.1)
 
-Round 1 is complete. It fixed the parser arithmetic and assignment interaction (BUG-01), scalar callability (BUG-03), uninitialized variable detection (BUG-04), conversion lookup direction (BUG-07), `.bool` codegen (BUG-08), mandatory semicolons (BUG-15) and `int` to `num` widening (BUG-16).
+Round 1 is complete. It fixed the parser arithmetic and assignment interaction (BUG-01), scalar callability (BUG-03), uninitialized variable detection (BUG-04), conversion lookup direction (BUG-07), `.bool` codegen (BUG-08), mandatory semicolons (BUG-15) and `int` to `num` widening (BUG-16, since removed; see below).
 
-Round 2 fixed char literal parsing (NEW-06). It also added widening inside arithmetic (NEW-02), which was later removed again: the spec allows no implicit `int` / `num` mixing in expressions, so `int + num` is an error. NEW-01 (`let num x = 5;` stored a Python int) is fixed: widened values are now emitted as `float(...)`. Still open:
+Round 2 fixed char literal parsing (NEW-06). It also added widening inside arithmetic (NEW-02) and fixed the widened value's Python type (NEW-01). All implicit widening was then removed, because the spec allows no implicit conversion: `let num x = 5;` and `int + num` are errors, and NEW-01 and NEW-02 no longer apply. Still open:
 
 | ID | Area | Problem |
 |---|---|---|
@@ -56,7 +56,6 @@ These are not part of the numbered bug list but affect day-to-day use:
 
 - `++` is lexed but not parsed, and there is no `--`.
 - Division by zero is not detected at compile time (it raises `ZeroDivisionError` when the program runs).
-- Declaration and assignment widening (`let num x = 5;`) still differs from the spec, which allows no implicit conversion at all.
 - Parser errors carry no line or column.
 - Pause / resume / stop track the program by process id. A force-killed `run` terminal can leave a stale record, and pid reuse could make `stop` hit an unrelated process. A creation-time check would close this.
 - `tests/run_tests.py` checks compilation only (generated Python or error message). Nothing executes programs, and there are no isolated unit tests for the lexer, parser, analyzer or generator.

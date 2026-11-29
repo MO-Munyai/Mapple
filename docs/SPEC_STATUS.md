@@ -9,7 +9,8 @@
 - `print(...)` and `input(...)` with a `.<type>` suffix to convert the result
 - `//` single-line comments
 - Dot-style conversions (`.str`, `.int`, `.num`)
-- Arithmetic `+ - * / %` on matching types, with `str + int` rejected and `int + num` rejected
+- No implicit conversion: `int + num` and `let num x = 5;` are errors; convert explicitly (`a.num + b`)
+- Arithmetic `+ - * / %` on matching types, with `str + int` rejected
 - Operator precedence, left associativity and parentheses in expressions
 - Negative numbers, through unary minus
 - Greedy `;` / `;;` and `:` / `::` scanning
@@ -19,11 +20,10 @@
 | Topic | Spec | Compiler |
 |---|---|---|
 | Execution model | Compiled, with machine code or bytecode still undecided | Transpiles to Python 3 and runs it with the same interpreter |
-| Implicit conversion | None in v0.1 (`int + num` is an error unless cast, e.g. `a.num + b`) | Matches inside expressions. Declarations and assignments still widen `int` into `num` (`let num x = 5;`) |
 | Types | `int`, `num`, `str`, `char`, `bool` | Only `int`, `num`, `str` can be declared. `char` literals exist; `bool` exists only as the result of `.bool` |
 | Literals | `true`, `false` | Not available (no boolean literals) |
 | Operators | `+ - * / % ++ --` and `< > == <= >=` | `+ - * / %` work. `++` lexes but does not parse. `--` and all comparisons are not supported |
-| `int / int` | Not specified | Integer division (`7 / 2` is `3`), emitted as Python `//` (rounds down) |
+| `int / int`, `%` | Not specified | Java semantics: `int / int` truncates toward zero (`-7 / 2` is `-3`) and `%` takes the sign of the left operand (`-7 % 3` is `-1`) |
 | Comments | `/* ... */` block comments | Not implemented |
 | Functions | `func name([let type param]):` ... `;`, inside classes or global | Parsed, then rejected with a `Not Implemented` error |
 | Classes | `class Name:: ... ;;` | Parsed, then rejected with a `Not Implemented` error |

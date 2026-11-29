@@ -1,9 +1,28 @@
 from tokens import TokenType
 from ast_nodes import *
 
+# Python's // and % round toward negative infinity. Mapple follows Java: integer division truncates
+# toward zero and the remainder takes the sign of the left operand. These helpers are only added to
+# the generated program when it uses the matching operator.
+_HELPERS = {
+    "_mp_idiv": '''def _mp_idiv(a, b):
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q''',
+    "_mp_imod": '''def _mp_imod(a, b):
+    return a - b * _mp_idiv(a, b)''',
+    "_mp_fmod": '''def _mp_fmod(a, b):
+    if b == 0:
+        raise ZeroDivisionError("float modulo by zero")
+    return math.fmod(a, b)''',
+}
+_HELPER_ORDER = ["_mp_idiv", "_mp_imod", "_mp_fmod"]
+_HELPER_DEPENDENCIES = {"_mp_imod": ["_mp_idiv"], "_mp_fmod": ["_math"]}
+
+
 class CodeGenerator:
     def __init__(self):
         self.output = []
+        self.helpers = set()
 
     def generate(self, ast):
         """Main entry point to turn the AST into Python code string."""
@@ -11,7 +30,17 @@ class CodeGenerator:
             line = self.visit(node)
             if line:
                 self.output.append(line)
-        return "\n".join(self.output)
+        return "\n".join(self._prelude() + self.output)
+
+    def _prelude(self):
+        needed = set(self.helpers)
+        for name in self.helpers:
+            needed.update(_HELPER_DEPENDENCIES.get(name, []))
+        lines = []
+        if "_math" in needed:
+            lines.append("import math")
+        lines.extend(_HELPERS[name] for name in _HELPER_ORDER if name in needed)
+        return lines
 
     def visit(self, node):
         method_name = f'visit_{type(node).__name__}'
@@ -33,14 +62,10 @@ class CodeGenerator:
     def visit_VarDeclNode(self, node):
         # Mapple: let int x = 5; -> Python: x = 5
         val = self.visit(node.initializer) if node.initializer else "None"
-        if node.widen:
-            val = f"float({val})"
         return f"{node.name} = {val}"
 
     def visit_AssignmentNode(self, node):
         value = self.visit(node.value)
-        if node.widen:
-            value = f"float({value})"
         return f"{node.name} = {value}"
 
     def visit_LiteralNode(self, node):
@@ -58,9 +83,13 @@ class CodeGenerator:
         left = self.visit(node.left)
         right = self.visit(node.right)
         op = node.op.value
-        # Python's '/' always yields a float; int / int stays an int in Mapple.
         if node.op.type == TokenType.DIV and node.result_type == "int":
-            op = "//"
+            self.helpers.add("_mp_idiv")
+            return f"_mp_idiv({left}, {right})"
+        if node.op.type == TokenType.MOD:
+            helper = "_mp_imod" if node.result_type == "int" else "_mp_fmod"
+            self.helpers.add(helper)
+            return f"{helper}({left}, {right})"
         return f"({left} {op} {right})"
 
     def visit_UnaryOpNode(self, node):

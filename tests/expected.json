@@ -1,7 +1,7 @@
 {
   "examples/arithmetic.mp": {
     "status": "ok",
-    "output": "a = 10\nb = 3\nprint((\"a + b * 2 = \" + str((a + (b * 2)))))\nprint((\"(a + b) * 2 = \" + str(((a + b) * 2))))\nprint((\"a - b - 2 = \" + str(((a - b) - 2))))\nprint((\"a / b = \" + str((a // b))))\nprint((\"a % b = \" + str((a % b))))\nprint((\"-a + b = \" + str(((-a) + b))))\nratio = (float(a) / float(b))\nprint((\"ratio = \" + str(ratio)))"
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\ndef _mp_imod(a, b):\n    return a - b * _mp_idiv(a, b)\na = 10\nb = 3\nprint((\"a + b * 2 = \" + str((a + (b * 2)))))\nprint((\"(a + b) * 2 = \" + str(((a + b) * 2))))\nprint((\"a - b - 2 = \" + str(((a - b) - 2))))\nprint((\"a / b = \" + str(_mp_idiv(a, b))))\nprint((\"a % b = \" + str(_mp_imod(a, b))))\nprint((\"-a + b = \" + str(((-a) + b))))\nratio = (float(a) / float(b))\nprint((\"ratio = \" + str(ratio)))"
   },
   "examples/assignment_basic.mp": {
     "status": "ok",
@@ -53,7 +53,7 @@
   },
   "tests/errors/assignment_type_error.mp": {
     "status": "error",
-    "output": "Type Mismatch: Cannot assign str to int variable 'age'. Use a int expression, or convert with .int."
+    "output": "Type Mismatch: Cannot assign str to int variable 'age'. Use an int expression, or convert with .int."
   },
   "tests/errors/assignment_type_error_int_to_str.mp": {
     "status": "error",
@@ -61,7 +61,7 @@
   },
   "tests/errors/assignment_type_error_num_to_int.mp": {
     "status": "error",
-    "output": "Type Mismatch: Cannot assign num to int variable 'count'. Use a int expression, or convert with .int."
+    "output": "Type Mismatch: Cannot assign num to int variable 'count'. Use an int expression, or convert with .int."
   },
   "tests/errors/assignment_undeclared.mp": {
     "status": "error",
@@ -101,7 +101,7 @@
   },
   "tests/pressure/A05_int_division.mp": {
     "status": "ok",
-    "output": "x = (7 // 2)\nprint(str(x))"
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nx = _mp_idiv(7, 2)\nprint(str(x))"
   },
   "tests/pressure/A06_num_division.mp": {
     "status": "ok",
@@ -109,15 +109,15 @@
   },
   "tests/pressure/A07_modulo.mp": {
     "status": "ok",
-    "output": "x = (17 % 5)\nprint(str(x))"
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\ndef _mp_imod(a, b):\n    return a - b * _mp_idiv(a, b)\nx = _mp_imod(17, 5)\nprint(str(x))"
   },
   "tests/pressure/A08_unary_binds_tighter_than_mul.mp": {
     "status": "ok",
     "output": "x = ((-2) * 3)\nprint(str(x))"
   },
-  "tests/pressure/A09_division_then_widen_decl.mp": {
+  "tests/pressure/A09_division_then_convert_to_num.mp": {
     "status": "ok",
-    "output": "x = float((7 // 2))\nprint(str(x))"
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nx = float(_mp_idiv(7, 2))\nprint(str(x))"
   },
   "tests/pressure/A10_conversion_on_parens.mp": {
     "status": "ok",
@@ -198,6 +198,34 @@
   "tests/pressure/A29_parenthesized_assignment_target_ok.mp": {
     "status": "ok",
     "output": "a = 1\na = 2"
+  },
+  "tests/pressure/A30_truncating_division_negative_dividend.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nprint(str(_mp_idiv((-7), 2)))"
+  },
+  "tests/pressure/A31_truncating_division_negative_divisor.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nprint(str(_mp_idiv(7, (-2))))"
+  },
+  "tests/pressure/A32_modulo_negative_dividend.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\ndef _mp_imod(a, b):\n    return a - b * _mp_idiv(a, b)\nprint(str(_mp_imod((-7), 3)))"
+  },
+  "tests/pressure/A33_modulo_negative_divisor.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\ndef _mp_imod(a, b):\n    return a - b * _mp_idiv(a, b)\nprint(str(_mp_imod(7, (-3))))"
+  },
+  "tests/pressure/A34_float_modulo_negative_dividend.mp": {
+    "status": "ok",
+    "output": "import math\ndef _mp_fmod(a, b):\n    if b == 0:\n        raise ZeroDivisionError(\"float modulo by zero\")\n    return math.fmod(a, b)\nprint(str(_mp_fmod((-7.5), 2.0)))"
+  },
+  "tests/pressure/A35_float_modulo_positive.mp": {
+    "status": "ok",
+    "output": "import math\ndef _mp_fmod(a, b):\n    if b == 0:\n        raise ZeroDivisionError(\"float modulo by zero\")\n    return math.fmod(a, b)\nprint(str(_mp_fmod(7.5, 2.0)))"
+  },
+  "tests/pressure/A36_int_division_by_zero_runs.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\na = 7\nb = 0\nprint(str(_mp_idiv(a, b)))"
   },
   "tests/pressure/E1_empty_file.mp": {
     "status": "ok",
@@ -281,7 +309,7 @@
   },
   "tests/pressure/L5_modulo.mp": {
     "status": "ok",
-    "output": "x = (10 % 3)\nprint(x)"
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\ndef _mp_imod(a, b):\n    return a - b * _mp_idiv(a, b)\nx = _mp_imod(10, 3)\nprint(x)"
   },
   "tests/pressure/L6_unterminated_string.mp": {
     "status": "error",
@@ -300,12 +328,12 @@
     "output": "x = 5.\nprint(x)"
   },
   "tests/pressure/N01a_num_widening_str.mp": {
-    "status": "ok",
-    "output": "x = float(5)\nprint(str(x))"
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign int to num variable 'x'. Use a num expression, or convert with .num."
   },
   "tests/pressure/N01b_num_assign_widening.mp": {
-    "status": "ok",
-    "output": "x = 5.0\nx = float(3)\nprint(str(x))"
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign int to num variable 'x'. Use a num expression, or convert with .num."
   },
   "tests/pressure/N02a_num_plus_int_lit.mp": {
     "status": "error",
@@ -313,11 +341,11 @@
   },
   "tests/pressure/N02b_num_plus_num_lit.mp": {
     "status": "ok",
-    "output": "x = float(5)\ny = (x + 3.0)\nprint(y)"
+    "output": "x = 5.0\ny = (x + 3.0)\nprint(y)"
   },
   "tests/pressure/N02c_int_lit_plus_int_lit_to_num.mp": {
-    "status": "ok",
-    "output": "x = float((5 + 3))\nprint(str(x))"
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign int to num variable 'x'. Use a num expression, or convert with .num."
   },
   "tests/pressure/N03_input_int_arg.mp": {
     "status": "ok",
@@ -337,7 +365,7 @@
   },
   "tests/pressure/N07a_char_in_str_var.mp": {
     "status": "error",
-    "output": "Type Mismatch: Cannot assign char to str variable 's'."
+    "output": "Type Mismatch: Cannot assign char to str variable 's'. Use a str expression."
   },
   "tests/pressure/N07b_char_direct_print.mp": {
     "status": "ok",
@@ -433,7 +461,7 @@
   },
   "tests/pressure/S8_reassign_wrong_type.mp": {
     "status": "error",
-    "output": "Type Mismatch: Cannot assign str to int variable 'x'. Use a int expression, or convert with .int."
+    "output": "Type Mismatch: Cannot assign str to int variable 'x'. Use an int expression, or convert with .int."
   },
   "tests/pressure/S9_self_referential_decl.mp": {
     "status": "error",
@@ -441,11 +469,11 @@
   },
   "tests/pressure/T1_num_to_int_decl.mp": {
     "status": "error",
-    "output": "Type Mismatch: Cannot assign num to int variable 'x'."
+    "output": "Type Mismatch: Cannot assign num to int variable 'x'. Use an int expression, or convert with .int."
   },
   "tests/pressure/T2_int_to_num_decl.mp": {
-    "status": "ok",
-    "output": "x = float(5)\nprint(x)"
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign int to num variable 'x'. Use a num expression, or convert with .num."
   },
   "tests/pressure/T3_str_to_int_uom.mp": {
     "status": "ok",
@@ -460,7 +488,7 @@
     "output": "age = int(input(\"Age: \"))\nprint(age)"
   },
   "tests/pressure/T6_assign_int_to_num.mp": {
-    "status": "ok",
-    "output": "x = 5.0\nx = float(3)\nprint(x)"
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign int to num variable 'x'. Use a num expression, or convert with .num."
   }
 }

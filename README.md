@@ -370,7 +370,7 @@ age = age + 1;
 Rules:
 
 - The target must be a plain variable name that was declared earlier.
-- The right-hand side must match the variable's type. The only implicit exception is `int` into `num` (widening). Everything else needs an explicit conversion such as `.int`.
+- The right-hand side must have exactly the variable's type. There are no implicit conversions; use an explicit one such as `.num`.
 - Chained assignment (`a = b = 5`) is a syntax error.
 - Assigning to a literal, a member access, or any other expression (`5 = 20;`, `x.str = "a";`) is a syntax error.
 - The first assignment to a variable declared without a value marks it as initialized.
@@ -522,7 +522,7 @@ print((a - b - 2).str);    // 5, because it is (a - b) - 2
 print((-a + b).str);       // -7
 ```
 
-Type rules. Both operands must have exactly the same type. There is no implicit conversion in expressions:
+Type rules. Both operands must have exactly the same type. There is no implicit conversion:
 
 | Operator | Allowed operand types | Result |
 |---|---|---|
@@ -539,12 +539,16 @@ let int b = 4;
 let num c = a * b.num;        // 10.0
 ```
 
-Division and modulo follow Python:
+Division and modulo follow Java:
 
-- `int / int` is integer division and returns an `int` (`7 / 2` is `3`). It is emitted as Python `//`, which rounds down, so `-7 / 2` is `-4`.
+- `int / int` is integer division and returns an `int`, truncated toward zero: `7 / 2` is `3`, `-7 / 2` is `-3`, `7 / -2` is `-3`.
 - `num / num` is ordinary division (`7.0 / 2.0` is `3.5`).
-- `%` follows Python: the result takes the sign of the right operand (`-7 % 3` is `2`).
-- Dividing by zero is not detected by the compiler. It fails when the program runs, with `ZeroDivisionError`.
+- `%` takes the sign of the left operand: `-7 % 3` is `-1`, `7 % -3` is `1`, `-7.5 % 2.0` is `-1.5`. The identity `a == (a / b) * b + a % b` holds for `int`s.
+- Dividing an `int` or `num` by zero is not detected by the compiler. It fails when the program runs, with `ZeroDivisionError`. (Unlike Java, `num / 0.0` is an error, not infinity.)
+
+Python's own `//` and `%` round toward negative infinity, so the generator does not use them. When a program uses `int / int` or `%`, the generated Python starts with small helper functions (`_mp_idiv`, `_mp_imod`, `_mp_fmod`). They only appear when needed, and `--show-python` shows them.
+
+Converting with `.int` also truncates toward zero: `(-2.7).int` is `-2`.
 
 Other mixed-type combinations are rejected. For example:
 
@@ -561,18 +565,23 @@ print("Age: " + age.str);
 
 `str` supports only `+`. Using `-`, `*`, `/` or `%` on strings or chars is an error.
 
-### int / num Widening
+### No Implicit Conversions
 
-`int` values convert to `num` implicitly in two places:
+Mapple never converts a value to another type on its own. A value can only be used where its exact type is expected, in declarations, assignments and expressions alike:
 
-- declarations: `let num w = 5;`
-- assignments: `w = count;`
+```mapple
+let num weight = 5;      // Type Mismatch: Cannot assign int to num variable 'weight'. Use a num expression, or convert with .num.
+let num weight = 5.0;    // fine
+```
 
-Expressions do not widen. `int + num` is an error (see [Arithmetic](#arithmetic-and-string-concatenation)).
+Convert explicitly with a conversion such as `.num`, `.int` or `.str`:
 
-The analyzer marks every declaration or assignment that widens, and the generator wraps the value in `float(...)`. `let num w = 5;` produces Python `w = float(5)`, so `print(w)` shows `5.0`.
+```mapple
+let int count = 5;
+let num weight = count.num;
+```
 
-No other implicit conversions exist. `num` into `int` is always an error. The design spec allows no implicit conversion at all, so this declaration and assignment widening is a known difference from it.
+Converting `num` to `int` with `.int` truncates toward zero (it is Python's `int(...)`).
 
 ### Declaration Before Use
 
@@ -739,10 +748,10 @@ Semantic analysis walks the AST before code generation and enforces the current 
 - variables must be declared before use
 - variables must be initialized before they are read
 - variable names cannot be redeclared in the same symbol table
-- initializer expression type must match declared variable type (`int → num` widening is the only implicit exception, in declarations and assignments only)
+- initializer expression type must exactly match the declared variable type (there are no implicit conversions)
 - `+` works on two operands of the same type: `str`, `int` or `num`
 - `-`, `*`, `/` and `%` work on two `int`s or two `num`s, and unary `-` on an `int` or `num`
-- `int` and `num` never mix in an expression, only in declarations and assignments
+- `int` and `num` never mix, in expressions, declarations or assignments
 - `input(...)` takes at most one argument
 - member conversion must be valid according to the UOM conversion table
 - scalar types (`int`, `num`, `str`, `char`, `bool`) cannot be called as functions
@@ -931,7 +940,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 
 - `+ - * / %`, unary `-`, parentheses and precedence are implemented end to end.
 - `++` is emitted by the lexer but not parsed, and `--` is not lexed as one token.
-- Division by zero is only caught when the program runs.
+- Division by zero is only caught when the program runs (and `num / 0.0` is an error rather than infinity, unlike Java).
 - There are no comparison or logical operators.
 - `,` only separates call arguments. Only `input` can be called, and it takes at most one.
 
@@ -941,7 +950,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - Only `int`, `num`, and `str` are usable declaration types.
 - `char` literals can be used in expressions such as `print('x');`, but `char` is not a valid declaration type keyword, and a `char` cannot be assigned to a `str` variable or added to a `str`.
 - `bool` exists only as the result of `.bool`. There are no `true`/`false` literals and no `bool` declarations.
-- `int` to `num` widening is implemented for declarations and assignments only, not inside expressions. The generated Python converts with `float(...)`.
+- There are no implicit conversions of any kind, including `int` into `num`.
 - There is no inference.
 - There are no nullable rules.
 - There are no generics.
@@ -1298,7 +1307,7 @@ Mapple v0.1.8 is best understood as a working educational compiler prototype for
 - string, integer, decimal and char literals
 - print
 - input
-- explicit conversion (`.int`, `.num`, `.str`, `.bool`), plus implicit `int` to `num` widening in declarations and assignments
+- explicit conversion (`.int`, `.num`, `.str`, `.bool`) and no implicit conversion
 - arithmetic with `+ - * / %`, unary minus, parentheses and precedence
 - declaration-before-use and initialization checking
 - basic Python transpilation and execution

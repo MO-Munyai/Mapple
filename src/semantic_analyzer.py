@@ -1,6 +1,9 @@
 from tokens import TokenType
 from ast_nodes import *
 
+def _article(type_name):
+    return "an" if type_name[0] in "aeiou" else "a"
+
 class SymbolTable:
     def __init__(self):
         self.symbols = {}  # name -> (type, is_initialized)
@@ -62,9 +65,11 @@ class SemanticAnalyzer:
         # 2. If there is an initializer (= value), check type consistency [cite: 28, 51]
         if node.initializer:
             init_type = self.visit(node.initializer)
-            if init_type != node.var_type and not self._is_widening(init_type, node.var_type):
-                raise Exception(f"Type Mismatch: Cannot assign {init_type} to {node.var_type} variable '{node.name}'.")
-            node.widen = init_type != node.var_type
+            if init_type != node.var_type:
+                raise Exception(
+                    f"Type Mismatch: Cannot assign {init_type} to {node.var_type} variable '{node.name}'."
+                    + self._conversion_hint(init_type, node.var_type)
+                )
 
         self.symbol_table.define(node.name, node.var_type, initialized=node.initializer is not None)
         return node.var_type
@@ -109,16 +114,20 @@ class SemanticAnalyzer:
                 f"Semantic Error: The expression assigned to '{node.name}' "
                 "has no resolvable type. Check the right-hand side expression."
             )
-        if value_type != target_type and not self._is_widening(value_type, target_type):
+        if value_type != target_type:
             raise Exception(
                 f"Type Mismatch: Cannot assign {value_type} to {target_type} "
-                f"variable '{node.name}'. Use a {target_type} expression, "
-                f"or convert with .{target_type}."
+                f"variable '{node.name}'." + self._conversion_hint(value_type, target_type)
             )
 
-        node.widen = value_type != target_type
         self.symbol_table.mark_initialized(node.name)
         return target_type
+
+    def _conversion_hint(self, from_type, to_type):
+        hint = f" Use {_article(to_type)} {to_type} expression"
+        if to_type in self.valid_methods.get(from_type, []):
+            return hint + f", or convert with .{to_type}."
+        return hint + "."
 
     def visit_BinaryOpNode(self, node):
         left_type = self.visit(node.left)
@@ -186,11 +195,6 @@ class SemanticAnalyzer:
         raise Exception(f"Semantic Error: Type {obj_type} has no method .{method}")
 
     _SCALAR_TYPES = {"int", "num", "str", "char", "bool"}
-    _ALLOWED_WIDENINGS = {("int", "num")}
-
-    def _is_widening(self, from_type, to_type):
-        return (from_type, to_type) in self._ALLOWED_WIDENINGS
-
     def visit_CallNode(self, node):
         if isinstance(node.callee, VarAccessNode) and node.callee.name == "input":
             if len(node.arguments) > 1:
