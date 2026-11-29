@@ -15,7 +15,13 @@ _HELPERS = {
         raise ZeroDivisionError("float modulo by zero")
     return math.fmod(a, b)''',
 }
-_HELPER_ORDER = ["_mp_idiv", "_mp_imod", "_mp_fmod"]
+_HELPERS["_mp_to_bool"] = '''def _mp_to_bool(s):
+    if s == "true":
+        return True
+    if s == "false":
+        return False
+    raise ValueError("cannot convert " + repr(s) + " to bool (expected true or false)")'''
+_HELPER_ORDER = ["_mp_idiv", "_mp_imod", "_mp_fmod", "_mp_to_bool"]
 _HELPER_DEPENDENCIES = {"_mp_imod": ["_mp_idiv"], "_mp_fmod": ["_math"]}
 
 
@@ -74,6 +80,8 @@ class CodeGenerator:
             return f'"{node.value}"'
         if node.token.type == TokenType.CHAR_LIT:
             return f"'{node.value}'"
+        if node.token.type == TokenType.BOOL_LIT:
+            return "True" if node.value == "true" else "False"
         return str(node.value)
 
     def visit_VarAccessNode(self, node):
@@ -83,6 +91,10 @@ class CodeGenerator:
         left = self.visit(node.left)
         right = self.visit(node.right)
         op = node.op.value
+        if node.op.type == TokenType.AND:
+            op = "and"
+        elif node.op.type == TokenType.OR:
+            op = "or"
         if node.op.type == TokenType.DIV and node.result_type == "int":
             self.helpers.add("_mp_idiv")
             return f"_mp_idiv({left}, {right})"
@@ -93,10 +105,14 @@ class CodeGenerator:
         return f"({left} {op} {right})"
 
     def visit_UnaryOpNode(self, node):
+        if node.op.type == TokenType.NOT:
+            return f"(not {self.visit(node.operand)})"
         return f"({node.op.value}{self.visit(node.operand)})"
 
     def visit_PrintNode(self, node):
         expr = self.visit(node.expression)
+        if node.expr_type == "bool":
+            expr = self._bool_text(expr)
         return f"print({expr})"
 
     def visit_CallNode(self, node):
@@ -106,18 +122,27 @@ class CodeGenerator:
             return f"input({prompt})"
         return f"{self.visit(node.callee)}()"
 
+    def _bool_text(self, code):
+        # Mapple writes booleans as true/false, Python as True/False.
+        return f'("true" if {code} else "false")'
+
     def visit_MemberAccessNode(self, node):
         """Crucial: Turns Mapple .int/.num/.str into Python wrappers."""
         obj_code = self.visit(node.obj)
         method = node.member
 
+        if method == node.obj_type:
+            return obj_code  # converting a type to itself does nothing
+        if method == "str" and node.obj_type == "bool":
+            return self._bool_text(obj_code)
+        if method == "bool":
+            self.helpers.add("_mp_to_bool")
+            return f"_mp_to_bool({obj_code})"
         if method == "int":
             return f"int({obj_code})"
         if method == "num":
             return f"float({obj_code})"
         if method == "str":
             return f"str({obj_code})"
-        if method == "bool":
-            return f"bool({obj_code})"
 
         return obj_code

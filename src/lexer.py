@@ -83,7 +83,36 @@ class Lexer:
             elif char == '%': self.add_token(TokenType.MOD, "%")
             elif char == ',': self.add_token(TokenType.COMMA, ",")
             elif char == '.': self.add_token(TokenType.DOT, ".")
-            elif char == '=': self.add_token(TokenType.ASSIGN, "=")
+            elif char == '=':
+                if self.peek() == '=':
+                    self.advance()
+                    self.add_token(TokenType.EQ, "==")
+                else:
+                    self.add_token(TokenType.ASSIGN, "=")
+            elif char == '!':
+                if self.peek() == '=':
+                    self.advance()
+                    self.add_token(TokenType.NEQ, "!=")
+                else:
+                    self.add_token(TokenType.NOT, "!")
+            elif char == '&' and self.peek() == '&':
+                self.advance()
+                self.add_token(TokenType.AND, "&&")
+            elif char == '|' and self.peek() == '|':
+                self.advance()
+                self.add_token(TokenType.OR, "||")
+            elif char == '<':
+                if self.peek() == '=':
+                    self.advance()
+                    self.add_token(TokenType.LTE, "<=")
+                else:
+                    self.add_token(TokenType.LT, "<")
+            elif char == '>':
+                if self.peek() == '=':
+                    self.advance()
+                    self.add_token(TokenType.GTE, ">=")
+                else:
+                    self.add_token(TokenType.GT, ">")
             elif char == '(': self.add_token(TokenType.LPAREN, "(")
             elif char == ')': self.add_token(TokenType.RPAREN, ")")
 
@@ -147,7 +176,9 @@ class Lexer:
         keywords = {
             "let": TokenType.LET, "func": TokenType.FUNC, "class": TokenType.CLASS,
             "print": TokenType.PRINT, "input": TokenType.INPUT, "return": TokenType.RETURN,
-            "int": TokenType.INT_TYPE, "num": TokenType.NUM_TYPE, "str": TokenType.STR_TYPE
+            "int": TokenType.INT_TYPE, "num": TokenType.NUM_TYPE, "str": TokenType.STR_TYPE,
+            "bool": TokenType.BOOL_TYPE, "true": TokenType.BOOL_LIT, "false": TokenType.BOOL_LIT,
+            "and": TokenType.AND, "or": TokenType.OR, "not": TokenType.NOT
         }
 
         if len(self.tokens) > 0 and self.tokens[-1].type == TokenType.DOT:

@@ -31,17 +31,25 @@
     "status": "ok",
     "output": "age = 20\nlabel = \"\"\nlabel = str(age)\nprint(label)"
   },
+  "examples/booleans.mp": {
+    "status": "ok",
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\nage = 20\nadult = (age >= 18)\nunderage = (age < 18)\nprint((\"age: \" + str(age)))\nprint((\"adult: \" + (\"true\" if adult else \"false\")))\nprint((\"underage: \" + (\"true\" if underage else \"false\")))\nprint((\"same name: \" + (\"true\" if (\"Mapple\" == \"Mapple\") else \"false\")))\nprint((\"same flag: \" + (\"true\" if (adult == underage) else \"false\")))\nprint((\"true\" if adult else \"false\"))\nanswer = _mp_to_bool(\"true\")\nprint((\"true\" if answer else \"false\"))"
+  },
   "examples/hello_mapple.mp": {
     "status": "ok",
-    "output": "name = \"Mapple\"\nversion = \"v0.1.8\"\nprint((((\"Current \" + str(name)) + \" version is \") + str(version)))"
+    "output": "name = \"Mapple\"\nversion = \"v0.1.8\"\nprint((((\"Current \" + name) + \" version is \") + version))"
   },
   "examples/hello_world.mp": {
     "status": "ok",
     "output": "print(\"Hello World\")"
   },
+  "examples/logic.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nage = 20\nhasTicket = True\ncanEnter = ((age >= 18) and hasTicket)\nalsoCanEnter = ((age >= 18) and hasTicket)\nprint((\"can enter: \" + (\"true\" if canEnter else \"false\")))\nprint((\"same result: \" + (\"true\" if (canEnter == alsoCanEnter) else \"false\")))\nisChild = (age < 13)\nisSenior = (age >= 65)\nprint((\"discount: \" + (\"true\" if (isChild or isSenior) else \"false\")))\nprint((\"discount: \" + (\"true\" if (isChild or isSenior) else \"false\")))\nprint((\"not a child: \" + (\"true\" if (not isChild) else \"false\")))\nprint((\"age is not over 30: \" + (\"true\" if (not (age > 30)) else \"false\")))\nprint((\"true\" if (True or (False and False)) else \"false\"))\nprint((\"true\" if (False and (_mp_idiv(1, 0) == 0)) else \"false\"))"
+  },
   "examples/test_file.mp": {
     "status": "ok",
-    "output": "name = str(input(\"Enter your name: \"))\nsurname = str(input(\"Enter your surname: \"))\nage = int(input(\"Enter your age: \"))\nweight = float(input(\"Enter your weight: \"))\nprint((((\"Hello \" + str(name)) + \" \") + surname))\nprint(((\"You are \" + str(age)) + \" years old.\"))\nprint(((\"You weigh \" + str(weight)) + \" kgs\"))"
+    "output": "name = input(\"Enter your name: \")\nsurname = input(\"Enter your surname: \")\nage = int(input(\"Enter your age: \"))\nweight = float(input(\"Enter your weight: \"))\nprint((((\"Hello \" + name) + \" \") + surname))\nprint(((\"You are \" + str(age)) + \" years old.\"))\nprint(((\"You weigh \" + str(weight)) + \" kgs\"))"
   },
   "tests/errors/assignment_chain_error.mp": {
     "status": "error",
@@ -81,7 +89,7 @@
   },
   "tests/errors/parser_error_bad_type.mp": {
     "status": "error",
-    "output": "Syntax Error at line 3: Expected a type keyword (int, num, str) after 'let', got 'foo'."
+    "output": "Syntax Error at line 3: Expected a type keyword (int, num, str, bool) after 'let', got 'foo'."
   },
   "tests/pressure/A01_precedence_mul_over_add.mp": {
     "status": "ok",
@@ -227,6 +235,166 @@
     "status": "ok",
     "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\na = 7\nb = 0\nprint(str(_mp_idiv(a, b)))"
   },
+  "tests/pressure/A37_int_conversion_truncates_toward_zero.mp": {
+    "status": "ok",
+    "output": "print(str(int((-2.7))))"
+  },
+  "tests/pressure/B01_bool_declaration.mp": {
+    "status": "ok",
+    "output": "a = True\nb = False\nprint((\"true\" if a else \"false\"))\nprint((\"true\" if b else \"false\"))"
+  },
+  "tests/pressure/B02_bool_declared_then_assigned.mp": {
+    "status": "ok",
+    "output": "flag = None\nflag = True\nprint((\"true\" if flag else \"false\"))\nflag = False\nprint((\"true\" if flag else \"false\"))"
+  },
+  "tests/pressure/B03_int_comparisons.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (3 < 5) else \"false\"))\nprint((\"true\" if (3 > 5) else \"false\"))\nprint((\"true\" if (3 <= 3) else \"false\"))\nprint((\"true\" if (3 >= 4) else \"false\"))\nprint((\"true\" if (3 == 3) else \"false\"))\nprint((\"true\" if (3 != 3) else \"false\"))"
+  },
+  "tests/pressure/B04_num_comparisons.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (2.5 < 3.5) else \"false\"))\nprint((\"true\" if (2.5 == 2.5) else \"false\"))\nprint((\"true\" if (2.5 != 2.5) else \"false\"))"
+  },
+  "tests/pressure/B05_string_equality.mp": {
+    "status": "ok",
+    "output": "a = \"hi\"\nprint((\"true\" if (a == \"hi\") else \"false\"))\nprint((\"true\" if (a != \"hi\") else \"false\"))"
+  },
+  "tests/pressure/B06_char_equality.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if ('a' == 'a') else \"false\"))\nprint((\"true\" if ('a' != 'b') else \"false\"))"
+  },
+  "tests/pressure/B07_bool_equality.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (True == False) else \"false\"))\nprint((\"true\" if (True != False) else \"false\"))"
+  },
+  "tests/pressure/B08_arithmetic_binds_tighter_than_comparison.mp": {
+    "status": "ok",
+    "output": "r = ((2 + 3) > 4)\nprint((\"true\" if r else \"false\"))\nprint((\"true\" if ((1 + 1) == 2) else \"false\"))"
+  },
+  "tests/pressure/B09_parenthesized_comparison.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if ((1 < 2) == True) else \"false\"))"
+  },
+  "tests/pressure/B10_bool_to_str_in_concatenation.mp": {
+    "status": "ok",
+    "output": "b = True\nprint((\"flag: \" + (\"true\" if b else \"false\")))\nprint((\"is bigger: \" + (\"true\" if (5 > 3) else \"false\")))"
+  },
+  "tests/pressure/B11_str_to_bool.mp": {
+    "status": "ok",
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\nb = _mp_to_bool(\"true\")\nc = _mp_to_bool(\"false\")\nprint((\"true\" if b else \"false\"))\nprint((\"true\" if c else \"false\"))"
+  },
+  "tests/pressure/B12_str_to_bool_invalid_fails_when_run.mp": {
+    "status": "ok",
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\nb = _mp_to_bool(\"yes\")\nprint((\"true\" if b else \"false\"))"
+  },
+  "tests/pressure/B13_bool_self_conversion.mp": {
+    "status": "ok",
+    "output": "b = True\nprint((\"true\" if b else \"false\"))"
+  },
+  "tests/pressure/B14_comparison_assigned_to_bool.mp": {
+    "status": "ok",
+    "output": "r = False\nr = (1 == 1)\nprint((\"true\" if r else \"false\"))"
+  },
+  "tests/pressure/B15_comparison_of_variables.mp": {
+    "status": "ok",
+    "output": "a = 4\nb = 9\nsmaller = (a < b)\nprint((\"true\" if smaller else \"false\"))"
+  },
+  "tests/pressure/B16_input_to_bool.mp": {
+    "status": "ok",
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\nb = _mp_to_bool(input(\"true or false? \"))\nprint((\"true\" if b else \"false\"))"
+  },
+  "tests/pressure/B17_comparison_as_expression_statement.mp": {
+    "status": "ok",
+    "output": "x = 1\n(x == 2)"
+  },
+  "tests/pressure/B18_comparison_after_unary_minus.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if ((-3) < 2) else \"false\"))"
+  },
+  "tests/pressure/B19_str_self_conversion_no_op.mp": {
+    "status": "ok",
+    "output": "s = \"a\"\nprint((s + s))"
+  },
+  "tests/pressure/B20_int_num_comparison_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot apply '<' to int and num. Mapple does not convert numbers implicitly. Convert one side first, for example with .num or .int."
+  },
+  "tests/pressure/B21_int_num_equality_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot apply '==' to num and int. Mapple does not convert numbers implicitly. Convert one side first, for example with .num or .int."
+  },
+  "tests/pressure/B22_string_ordering_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '<' requires two int or two num operands, got str and str."
+  },
+  "tests/pressure/B23_bool_ordering_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '<' requires two int or two num operands, got bool and bool."
+  },
+  "tests/pressure/B24_char_ordering_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '<' requires two int or two num operands, got char and char."
+  },
+  "tests/pressure/B25_str_int_equality_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot compare str with int using '=='. Both sides must have the same type."
+  },
+  "tests/pressure/B26_chained_comparison_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '<' requires two int or two num operands, got bool and int."
+  },
+  "tests/pressure/B27_bool_arithmetic_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot add bool and bool. Both sides must be the same type. Use .str to convert first."
+  },
+  "tests/pressure/B28_bool_assigned_to_int_error.mp": {
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign bool to int variable 'x'. Use an int expression."
+  },
+  "tests/pressure/B29_int_assigned_to_bool_error.mp": {
+    "status": "error",
+    "output": "Type Mismatch: Cannot assign int to bool variable 'b'. Use a bool expression."
+  },
+  "tests/pressure/B30_unary_minus_on_bool_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '-' requires an int or num operand, got bool."
+  },
+  "tests/pressure/B31_bool_not_callable_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: 'b' is of type 'bool' and is not callable. Only functions can be called."
+  },
+  "tests/pressure/B33_assignment_inside_comparison_error.mp": {
+    "status": "error",
+    "output": "Syntax Error: Assignment '=' is not allowed inside an arithmetic, comparison or logical expression. Move the assignment to its own statement."
+  },
+  "tests/pressure/B34_true_as_variable_name_error.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.ID, got TokenType.BOOL_LIT at token 'true'"
+  },
+  "tests/pressure/B35_comparison_missing_right_side_error.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:17] STMT_END: ';'"
+  },
+  "tests/pressure/B36_bool_to_num_conversion_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Type bool has no method .num"
+  },
+  "tests/pressure/B37_bool_concatenation_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot add str and bool. Both sides must be the same type. Use .str to convert first."
+  },
+  "tests/pressure/B38_uninitialized_bool_use_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Variable 'b' is declared but has no value. Assign a value before using it."
+  },
+  "tests/pressure/B39_single_equals_in_condition_style_error.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.RPAREN, got TokenType.ASSIGN at token '='"
+  },
+  "tests/pressure/B40_bool_keyword_as_value_error.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:14] BOOL_TYPE: 'bool'"
+  },
   "tests/pressure/E1_empty_file.mp": {
     "status": "ok",
     "output": ""
@@ -261,7 +429,7 @@
   },
   "tests/pressure/G3_bool_uom_noop.mp": {
     "status": "ok",
-    "output": "s = \"true\"\nprint(bool(s))"
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\ns = \"true\"\nprint((\"true\" if _mp_to_bool(s) else \"false\"))"
   },
   "tests/pressure/G4_call_with_args_dropped.mp": {
     "status": "error",
@@ -273,7 +441,7 @@
   },
   "tests/pressure/G5_bool_chain.mp": {
     "status": "ok",
-    "output": "s = \"true\"\nresult = str(bool(s))\nprint(result)"
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\ns = \"true\"\nresult = (\"true\" if _mp_to_bool(s) else \"false\")\nprint(result)"
   },
   "tests/pressure/L10_double_dot_number.mp": {
     "status": "error",
@@ -375,13 +543,157 @@
     "status": "error",
     "output": "Semantic Error: Type bool has no method .num"
   },
+  "tests/pressure/O01_and_symbol.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (True and False) else \"false\"))\nprint((\"true\" if (True and True) else \"false\"))"
+  },
+  "tests/pressure/O02_or_symbol.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (False or False) else \"false\"))\nprint((\"true\" if (False or True) else \"false\"))"
+  },
+  "tests/pressure/O03_not_symbol.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (not True) else \"false\"))\nprint((\"true\" if (not False) else \"false\"))"
+  },
+  "tests/pressure/O04_word_forms.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (True and False) else \"false\"))\nprint((\"true\" if (False or True) else \"false\"))\nprint((\"true\" if (not True) else \"false\"))"
+  },
+  "tests/pressure/O05_symbols_and_words_mixed.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if ((True and False) or True) else \"false\"))\nprint((\"true\" if ((not True) or (not False)) else \"false\"))\nprint((\"true\" if ((True and True) and False) else \"false\"))"
+  },
+  "tests/pressure/O06_and_binds_tighter_than_or.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (True or (False and False)) else \"false\"))\nprint((\"true\" if ((True or False) and False) else \"false\"))"
+  },
+  "tests/pressure/O07_not_with_parentheses.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (not (1 < 2)) else \"false\"))\nprint((\"true\" if (not (2 == 2)) else \"false\"))"
+  },
+  "tests/pressure/O08_comparisons_inside_logic.mp": {
+    "status": "ok",
+    "output": "age = 20\nok = ((age >= 18) and (age < 65))\nprint((\"true\" if ok else \"false\"))"
+  },
+  "tests/pressure/O09_and_short_circuits.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nprint((\"true\" if (False and (_mp_idiv(1, 0) == 0)) else \"false\"))"
+  },
+  "tests/pressure/O10_or_short_circuits.mp": {
+    "status": "ok",
+    "output": "def _mp_idiv(a, b):\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\nprint((\"true\" if (True or (_mp_idiv(1, 0) == 0)) else \"false\"))"
+  },
+  "tests/pressure/O11_double_negation.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (not (not True)) else \"false\"))\nprint((\"true\" if (not (not False)) else \"false\"))\nprint((\"true\" if (not (not True)) else \"false\"))"
+  },
+  "tests/pressure/O12_logic_result_assigned.mp": {
+    "status": "ok",
+    "output": "r = (True and False)\nr = (not r)\nprint((\"true\" if r else \"false\"))"
+  },
+  "tests/pressure/O13_logic_in_concatenation.mp": {
+    "status": "ok",
+    "output": "print((\"both: \" + (\"true\" if (True and True) else \"false\")))"
+  },
+  "tests/pressure/O14_logic_equality.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if ((True and False) == False) else \"false\"))\nprint((\"true\" if ((not True) != False) else \"false\"))"
+  },
+  "tests/pressure/O15_not_binds_tighter_than_comparison.mp": {
+    "status": "ok",
+    "output": "t = True\nprint((\"true\" if ((not t) == False) else \"false\"))\nprint((\"true\" if ((not t) == False) else \"false\"))"
+  },
+  "tests/pressure/O16_not_equals_still_works.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (1 != 2) else \"false\"))\nprint((\"true\" if (not (1 == 2)) else \"false\"))"
+  },
+  "tests/pressure/O17_logic_with_input.mp": {
+    "status": "ok",
+    "output": "def _mp_to_bool(s):\n    if s == \"true\":\n        return True\n    if s == \"false\":\n        return False\n    raise ValueError(\"cannot convert \" + repr(s) + \" to bool (expected true or false)\")\na = _mp_to_bool(input(\"a? \"))\nb = _mp_to_bool(input(\"b? \"))\nprint((\"true\" if (a and b) else \"false\"))\nprint((\"true\" if (a or b) else \"false\"))"
+  },
+  "tests/pressure/O18_not_and_unary_minus.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (not ((-1) < 0)) else \"false\"))"
+  },
+  "tests/pressure/O19_chain_of_and.mp": {
+    "status": "ok",
+    "output": "print((\"true\" if (((True and True) and True) and False) else \"false\"))"
+  },
+  "tests/pressure/O20_and_requires_bool.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '&&' requires two bool operands, got int and bool."
+  },
+  "tests/pressure/O21_or_requires_bool_right.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '||' requires two bool operands, got bool and int."
+  },
+  "tests/pressure/O22_not_requires_bool.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '!' requires a bool operand, got int."
+  },
+  "tests/pressure/O23_not_word_requires_bool.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator 'not' requires a bool operand, got str."
+  },
+  "tests/pressure/O24_single_ampersand.mp": {
+    "status": "error",
+    "output": "Lexer Error: Unexpected character '&' (line 1, column 12)."
+  },
+  "tests/pressure/O25_single_pipe.mp": {
+    "status": "error",
+    "output": "Lexer Error: Unexpected character '|' (line 1, column 12)."
+  },
+  "tests/pressure/O26_not_before_comparison_needs_parentheses.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator 'not' requires a bool operand, got int."
+  },
+  "tests/pressure/O27_logic_on_num.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '&&' requires two bool operands, got num and bool."
+  },
+  "tests/pressure/O28_dangling_and.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:14] RPAREN: ')'"
+  },
+  "tests/pressure/O29_not_without_operand.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:8] RPAREN: ')'"
+  },
+  "tests/pressure/O30_and_as_variable_name.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.ID, got TokenType.AND at token 'and'"
+  },
+  "tests/pressure/O31_assignment_inside_logic.mp": {
+    "status": "error",
+    "output": "Syntax Error: Assignment '=' is not allowed inside an arithmetic, comparison or logical expression. Move the assignment to its own statement."
+  },
+  "tests/pressure/O32_not_as_assignment_target.mp": {
+    "status": "error",
+    "output": "Syntax Error: Invalid assignment target 'UnaryOp(!Var(a))'. The left side of an assignment must be a variable name."
+  },
+  "tests/pressure/O33_or_as_variable_name.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.ID, got TokenType.OR at token 'or'"
+  },
+  "tests/pressure/O34_not_as_variable_name.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.ID, got TokenType.NOT at token 'not'"
+  },
+  "tests/pressure/O35_logic_on_strings.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator 'and' requires two bool operands, got str and str."
+  },
+  "tests/pressure/O36_logic_on_char_and_bool.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '||' requires two bool operands, got char and bool."
+  },
   "tests/pressure/P10_let_no_type.mp": {
     "status": "error",
-    "output": "Syntax Error at line 1: Expected a type keyword (int, num, str) after 'let', got 'x'."
+    "output": "Syntax Error at line 1: Expected a type keyword (int, num, str, bool) after 'let', got 'x'."
   },
   "tests/pressure/P1_add_then_assign.mp": {
     "status": "error",
-    "output": "Syntax Error: Assignment '=' is not allowed inside an arithmetic expression. Move the assignment to its own statement."
+    "output": "Syntax Error: Assignment '=' is not allowed inside an arithmetic, comparison or logical expression. Move the assignment to its own statement."
   },
   "tests/pressure/P2_no_semicolons.mp": {
     "status": "error",

@@ -62,6 +62,8 @@ Mapple/
     hello_mapple.mp
     test_file.mp
     arithmetic.mp
+    booleans.mp
+    logic.mp
     assignment_basic.mp
     assignment_expr_rhs.mp
     assignment_str_reassign.mp
@@ -384,13 +386,13 @@ The current implementation recognizes these type keywords:
 - `int`
 - `num`
 - `str`
+- `bool`
 
-`int` is a whole number and `num` is a decimal number.
+`int` is a whole number, `num` is a decimal number, and `bool` is `true` or `false` (see [Booleans And Comparisons](#booleans-and-comparisons)).
 
-The semantic layer also knows two more types that you cannot declare variables of:
+The semantic layer also knows one more type that you cannot declare variables of:
 
 - `char`: single-quoted literals (`'x'`) have type `char`. A `char` can be printed, but it cannot be assigned to a `str` variable or added to a `str`. `str.char` is a valid conversion, though the generator currently emits the value unchanged.
-- `bool`: there is no `bool` keyword, no `true`/`false` literals, and no declaration type. The only way to get a `bool` is the `.bool` conversion on a `str`, which can then be printed or converted with `.str`.
 
 ### Literals
 
@@ -409,6 +411,7 @@ Important details:
 - Decimal literals become `NUM_LIT`.
 - Double-quoted strings become `STR_LIT`.
 - Single-quoted characters become `CHAR_LIT`.
+- `true` and `false` become `BOOL_LIT`.
 - Mapple has no escape-sequence handling of its own. The text between the quotes is copied into the generated Python literal unchanged, so Python's escapes (such as `\n`) happen to work. A `"` cannot appear inside a string.
 - A string with no closing `"` raises a lexer error with the starting line.
 - A char literal must hold exactly one character, otherwise the lexer raises an error.
@@ -430,7 +433,7 @@ Generated Python:
 print("Hello World")
 ```
 
-`print` takes exactly one expression in parentheses and requires the trailing `;`. `print();` and `print "x";` are syntax errors. It accepts any expression that passes semantic analysis.
+`print` takes exactly one expression in parentheses and requires the trailing `;`. `print();` and `print "x";` are syntax errors. It accepts any expression that passes semantic analysis. A `bool` is printed as `true` or `false`.
 
 ### Input
 
@@ -480,9 +483,10 @@ Current generated mappings:
 
 - `.int` -> `int(...)`
 - `.num` -> `float(...)`
-- `.str` -> `str(...)`
-- `.bool` -> `bool(...)`
+- `.str` -> `str(...)`, except `bool.str`, which gives `"true"` or `"false"`
+- `.bool` -> a helper call `_mp_to_bool(...)` that accepts only `"true"` and `"false"`
 - `.char` -> the value unchanged (no Python wrapper is emitted)
+- converting a type to itself (`name.str` when `name` is a `str`) -> the value unchanged
 
 Allowed conversions, from the table in the semantic analyzer:
 
@@ -497,7 +501,7 @@ Allowed conversions, from the table in the semantic analyzer:
 
 Conversions can be chained (`s.bool.str`) and can be applied to any expression that has a type, including `input(...)`.
 
-A conversion that the compiler allows can still fail when the program runs. `"abc".int` compiles, and Python raises `ValueError` at runtime.
+A conversion that the compiler allows can still fail when the program runs. `"abc".int` compiles, and Python raises `ValueError` at runtime. The same goes for `"yes".bool`.
 
 ### Arithmetic And String Concatenation
 
@@ -506,9 +510,12 @@ Operators, from tightest to loosest binding:
 | Level | Operators | Notes |
 |---|---|---|
 | 1 | `.int` `.num` `.str` ... | Conversions, applied to the thing on their left: `a + b.str` is `a + (b.str)` |
-| 2 | unary `-` | `-x`, `-5`, `3 - -2` |
+| 2 | unary `-`, `!`, `not` | `-x`, `-5`, `3 - -2`, `!done` |
 | 3 | `*` `/` `%` | Left to right |
 | 4 | `+` `-` | Left to right |
+| 5 | `==` `!=` `<` `>` `<=` `>=` | Left to right, result is `bool` (see [Booleans And Comparisons](#booleans-and-comparisons)) |
+| 6 | `&&` `and` | Left to right, short-circuit, `bool` operands only |
+| 7 | `\|\|` `or` | Left to right, short-circuit, `bool` operands only |
 
 Parentheses group: `(1 + 2) * 3`. Parentheses can also be followed by a conversion: `(1 + 2).str`.
 
@@ -564,6 +571,75 @@ print("Age: " + age.str);
 ```
 
 `str` supports only `+`. Using `-`, `*`, `/` or `%` on strings or chars is an error.
+
+### Booleans And Comparisons
+
+`bool` is a type with two values, written `true` and `false`:
+
+```mapple
+let bool done = false;
+let bool adult = 20 >= 18;
+let bool flag;      // declared without a value; assign it before reading it
+flag = true;
+```
+
+`true`, `false` and `bool` are reserved words, so they cannot be used as variable names (nor can `and`, `or` and `not`, see below).
+
+Comparison operators produce a `bool`:
+
+| Operator | Meaning | Operand types |
+|---|---|---|
+| `==` `!=` | equal, not equal | two values of the same type: `int`, `num`, `str`, `char` or `bool` |
+| `<` `>` `<=` `>=` | ordering | two `int`s or two `num`s |
+
+Comparison binds looser than arithmetic and tighter than assignment, so `2 + 3 > 4` is `(2 + 3) > 4`. Comparisons are left-associative, but because the operands must have the same type, `1 < 2 < 3` is rejected (it would compare a `bool` with an `int`). Use parentheses to group: `(1 < 2) == true`.
+
+As with arithmetic, there is no implicit conversion: `1 < 2.5` and `"1" == 1` are errors. Strings, chars and bools cannot be ordered (`"a" < "b"` is an error), only compared with `==` and `!=`.
+
+A `bool` prints as `true` or `false` (not Python's `True` / `False`), both with `print` and with `.str`:
+
+```mapple
+let bool adult = 20 >= 18;
+print(adult);                      // true
+print("adult: " + adult.str);      // adult: true
+```
+
+Text can be turned into a `bool` with `.bool`, but only the exact text `"true"` or `"false"` is accepted. Anything else fails when the program runs with `ValueError: cannot convert 'yes' to bool (expected true or false)`. (Python's own `bool("false")` is `True`, so the generator uses a helper, `_mp_to_bool`, instead.)
+
+```mapple
+let bool answer = input("true or false? ").bool;
+```
+
+Logical operators combine and negate `bool` values. Each one can be written as a symbol or as a word, and the two forms mean exactly the same thing:
+
+| Meaning | Symbol | Word |
+|---|---|---|
+| and | `&&` | `and` |
+| or | `\|\|` | `or` |
+| not | `!` | `not` |
+
+You can use either form everywhere and even mix them in one expression:
+
+```mapple
+let int age = 20;
+let bool hasTicket = true;
+
+let bool a = age >= 18 && hasTicket;
+let bool b = age >= 18 and hasTicket;
+let bool c = !hasTicket || age < 13;
+let bool d = not hasTicket or age < 13 && hasTicket;   // mixing is fine
+```
+
+Rules:
+
+- Every operand must be a `bool`. `1 && true`, `!5` and `"a" and "b"` are errors; there is no truthiness.
+- `!` / `not` bind tightest (like unary minus), then comparisons, then `&&` / `and`, then `||` / `or`. So `true || false && false` is `true || (false && false)`.
+- Because `!` and `not` bind tighter than comparison (as in Java), `not x > 2` means `(not x) > 2` and is a type error for an `int`. Write `!(x > 2)` or `not (x > 2)`. This differs from Python, where `not` binds looser than comparison.
+- `&&` / `and` and `||` / `or` are evaluated left to right and short-circuit: the right side is skipped when the left side already decides the result. `false && (1 / 0 == 0)` is `false` and never divides.
+- A single `&` or `|` is a lexer error. `!=` is still "not equal" and `!` is only negation when it is not followed by `=`.
+- `and`, `or` and `not` are reserved words, like `true`, `false` and `bool`, so they cannot be used as variable names.
+
+`if`, `else` and `while` are not implemented yet, so a `bool` can be stored, printed, compared and combined, but it cannot yet control anything.
 
 ### No Implicit Conversions
 
@@ -657,6 +733,12 @@ Keyword mapping:
     "int": TokenType.INT_TYPE,
     "num": TokenType.NUM_TYPE,
     "str": TokenType.STR_TYPE,
+    "bool": TokenType.BOOL_TYPE,
+    "true": TokenType.BOOL_LIT,
+    "false": TokenType.BOOL_LIT,
+    "and": TokenType.AND,
+    "or": TokenType.OR,
+    "not": TokenType.NOT,
 }
 ```
 
@@ -704,12 +786,15 @@ Currently parsed concrete AST nodes:
 Expressions use one function per precedence level:
 
 ```text
-expression := additive ('=' expression)?
+expression  := logical_or ('=' expression)?
+logical_or  := logical_and (('||' | 'or') logical_and)*
+logical_and := comparison (('&&' | 'and') comparison)*
+comparison := additive (('==' | '!=' | '<' | '>' | '<=' | '>=') additive)*
 additive   := term (('+' | '-') term)*
 term       := unary (('*' | '/' | '%') unary)*
-unary      := '-' unary | postfix
+unary      := ('-' | '!' | 'not') unary | postfix
 postfix    := primary ('.' ID)*
-primary    := literal | name | name '(' [expression (',' expression)*] ')' | '(' additive ')'
+primary    := literal | name | name '(' [expression (',' expression)*] ')' | '(' logical_or ')'
 ```
 
 `+ - * / %` are left-associative. An assignment is only accepted when the left side turns out to be a plain variable, which keeps the earlier error messages for `a + b = c`, `5 = 20`, `x.str = "a"` and `a = b = 5`.
@@ -751,6 +836,8 @@ Semantic analysis walks the AST before code generation and enforces the current 
 - initializer expression type must exactly match the declared variable type (there are no implicit conversions)
 - `+` works on two operands of the same type: `str`, `int` or `num`
 - `-`, `*`, `/` and `%` work on two `int`s or two `num`s, and unary `-` on an `int` or `num`
+- `==` and `!=` work on two operands of the same type; `<`, `>`, `<=` and `>=` on two `int`s or two `num`s. All comparisons produce a `bool`
+- `&&` / `and` and `||` / `or` need two `bool` operands, and `!` / `not` needs one. All produce a `bool`
 - `int` and `num` never mix, in expressions, declarations or assignments
 - `input(...)` takes at most one argument
 - member conversion must be valid according to the UOM conversion table
@@ -895,9 +982,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - No imports or modules.
 - No package system.
 - No user-defined operators.
-- No boolean literals.
-- No comparison operators.
-- No logical operators.
+- No ordering comparisons for strings, chars or bools.
 - No unary operators other than `-`.
 - No string interpolation.
 - No multiline strings.
@@ -941,15 +1026,15 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - `+ - * / %`, unary `-`, parentheses and precedence are implemented end to end.
 - `++` is emitted by the lexer but not parsed, and `--` is not lexed as one token.
 - Division by zero is only caught when the program runs (and `num / 0.0` is an error rather than infinity, unlike Java).
-- There are no comparison or logical operators.
+- `if` / `else` / `while` do not exist yet, so comparisons and logical expressions cannot control anything.
 - `,` only separates call arguments. Only `input` can be called, and it takes at most one.
 
 ### Type System
 
 - The current type system is intentionally simple and global.
-- Only `int`, `num`, and `str` are usable declaration types.
+- Only `int`, `num`, `str` and `bool` are usable declaration types.
 - `char` literals can be used in expressions such as `print('x');`, but `char` is not a valid declaration type keyword, and a `char` cannot be assigned to a `str` variable or added to a `str`.
-- `bool` exists only as the result of `.bool`. There are no `true`/`false` literals and no `bool` declarations.
+- `bool` can be declared and has `true` / `false` literals, but it can be stored, printed, converted with `.str`, compared with `==` / `!=` and combined with `&&` / `||` / `!` (or `and` / `or` / `not`). It cannot be used as a condition yet.
 - There are no implicit conversions of any kind, including `int` into `num`.
 - There is no inference.
 - There are no nullable rules.
@@ -959,14 +1044,14 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 
 ### Conversion Model
 
-- `.int`, `.num`, `.str` and `.bool` generate Python casts. `.char` generates nothing.
+- `.int`, `.num` and `.str` generate Python casts, `.bool` calls a helper, and `.char` and same-type conversions generate nothing.
 - Conversions that are not in the allowed table are caught at semantic analysis with a clear error before code generation.
 - Allowed conversions that fail on the actual value (for example `"abc".int`) fail at Python runtime with Python's own error, not a Mapple-specific one.
 
 ### Lexer And Parser Robustness
 
 - Strings have no Mapple-level escape handling. The raw text is copied into the Python output, so Python escapes apply, and a `"` cannot be written inside a string.
-- Unknown characters (`@`, `#`, `!`, `,`, `-`, `*`, a leading `_`, and so on) raise a lexer error with line and column.
+- Unknown characters (`@`, `#`, a single `&` or `|`, a leading `_`, and so on) raise a lexer error with line and column.
 - Identifiers must start with a letter. Underscores are allowed after the first character.
 - Lexer errors for unterminated strings, bad char literals and malformed numbers report a line number but not a column. Token columns for string literals are inaccurate.
 - Most parser errors name the token type and value but give no line or column.
@@ -997,7 +1082,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - After an intentional compiler change, run `python tests/run_tests.py --update`, then read the diff of `tests/expected.json` before committing. Use `-k <text>` to run only matching tests.
 - The runner checks compilation only. It does not execute programs, so runtime behavior and `input()` are not covered.
 - Every file in `examples/` must compile and every file in `tests/errors/` must fail, independent of the recorded results.
-- `examples/` holds 11 happy-path programs. `tests/errors/` holds 10 programs that must fail (type errors, lexer errors, parser errors). `tests/pressure/` holds the pressure suite.
+- `examples/` holds 13 happy-path programs. `tests/errors/` holds 10 programs that must fail (type errors, lexer errors, parser errors). `tests/pressure/` holds the pressure suite.
 - There are no unit tests for lexer, parser, semantic analyzer, code generator, or CLI in isolation.
 - There is no CI configuration.
 
@@ -1010,6 +1095,8 @@ python src\main.py --version
 python src\main.py run examples\hello_world.mp --show-python
 python src\main.py run examples\hello_mapple.mp --show-python
 python src\main.py run examples\arithmetic.mp --show-python
+python src\main.py run examples\booleans.mp --show-python
+python src\main.py run examples\logic.mp --show-python
 python src\main.py run examples\assignment_basic.mp --show-python
 python src\main.py run examples\assignment_expr_rhs.mp --show-python
 python src\main.py run examples\assignment_str_reassign.mp --show-python
@@ -1128,11 +1215,11 @@ As part of Phase 1 completion, the compiler now enforces stricter rules at every
 - Unterminated string literals raise a dedicated lexer error with the line number.
 - Unterminated or multi-character char literals raise a dedicated lexer error.
 - Numeric literals with more than one decimal point (e.g. `1.2.3`) raise a dedicated lexer error.
-- Any unrecognized character (e.g. `@`, `#`, `!`) raises a lexer error with line and column instead of being silently skipped.
+- Any unrecognized character (e.g. `@`, `#`) raises a lexer error with line and column instead of being silently skipped.
 
 **Parser**
 
-- `let` declarations require an explicit type keyword (`int`, `num`, or `str`). Any other token after `let` raises a syntax error with the line number.
+- `let` declarations require an explicit type keyword (`int`, `num`, `str` or `bool`). Any other token after `let` raises a syntax error with the line number.
 
 **Semantic Analyzer**
 
@@ -1146,7 +1233,7 @@ As part of Phase 1 completion, the compiler now enforces stricter rules at every
 
 ### Phase 2: Control Flow
 
-Status: `Planned`
+Status: `Current`
 
 Goal: add decision-making and loops.
 
@@ -1154,16 +1241,14 @@ Expected scope:
 
 - `if`
 - `else`
-- comparison operators
-- boolean expressions
 - likely `while` before `for`
 - block parsing rules
 
+Already done: the `bool` type, `true` / `false`, the comparison operators `== != < > <= >=`, and the logical operators `&&` / `and`, `||` / `or`, `!` / `not`.
 Current state:
 
 - No control-flow keywords are implemented.
-- No comparison operators are tokenized or parsed.
-- `bool` appears in semantic conversion planning but is not a complete language type yet.
+- `bool`, `true` / `false`, the six comparison operators and the logical operators work, but nothing consumes a `bool` as a condition yet.
 
 Completion criteria:
 
@@ -1308,6 +1393,7 @@ Mapple v0.1.8 is best understood as a working educational compiler prototype for
 - print
 - input
 - explicit conversion (`.int`, `.num`, `.str`, `.bool`) and no implicit conversion
+- `bool`, `true` / `false`, comparisons (`== != < > <= >=`) and logical operators (`&&` `||` `!` or `and` `or` `not`)
 - arithmetic with `+ - * / %`, unary minus, parentheses and precedence
 - declaration-before-use and initialization checking
 - basic Python transpilation and execution

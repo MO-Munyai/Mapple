@@ -67,6 +67,7 @@ class PrintNode(ASTNode):
     """Represents 'print(...);'"""
     def __init__(self, expression):
         self.expression = expression
+        self.expr_type = None        # Set by the semantic analyzer
 
     def __repr__(self):
         return f"Print({self.expression})"
@@ -85,6 +86,7 @@ class MemberAccessNode(ASTNode):
     def __init__(self, obj, member):
         self.obj = obj       # The thing before the dot
         self.member = member # The ID after the dot
+        self.obj_type = None # Set by the semantic analyzer
 
     def __repr__(self):
         return f"MemberAccess({self.obj}.{self.member})"

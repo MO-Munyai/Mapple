@@ -1,7 +1,8 @@
 from tokens import TokenType
 from ast_nodes import *
 
-_VALID_TYPE_TOKENS = {TokenType.INT_TYPE, TokenType.NUM_TYPE, TokenType.STR_TYPE}
+_VALID_TYPE_TOKENS = {TokenType.INT_TYPE, TokenType.NUM_TYPE, TokenType.STR_TYPE, TokenType.BOOL_TYPE}
+_COMPARISON_TOKENS = (TokenType.EQ, TokenType.NEQ, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE)
 
 class Parser:
     def __init__(self, tokens):
@@ -82,7 +83,7 @@ class Parser:
         if type_token.type not in _VALID_TYPE_TOKENS:
             raise Exception(
                 f"Syntax Error at line {type_token.line}: "
-                f"Expected a type keyword (int, num, str) after 'let', "
+                f"Expected a type keyword (int, num, str, bool) after 'let', "
                 f"got '{type_token.value}'."
             )
         var_type_token = self.advance()
@@ -106,15 +107,15 @@ class Parser:
         return PrintNode(expr)
 
     def parse_expression(self):
-        """expression := additive ('=' expression)?"""
-        left = self.parse_additive()
+        """expression := logical_or ('=' expression)?"""
+        left = self.parse_logical_or()
 
         if self.peek().type == TokenType.ASSIGN:
             self.eat(TokenType.ASSIGN)
             right = self.parse_expression()
             if isinstance(left, BinaryOpNode):
                 raise Exception(
-                    "Syntax Error: Assignment '=' is not allowed inside an arithmetic expression. "
+                    "Syntax Error: Assignment '=' is not allowed inside an arithmetic, comparison or logical expression. "
                     "Move the assignment to its own statement."
                 )
             if not isinstance(left, VarAccessNode):
@@ -126,6 +127,33 @@ class Parser:
                 raise Exception("Syntax Error: Chained assignment is not supported.")
             return AssignmentNode(left.name, right)
 
+        return left
+
+    def parse_logical_or(self):
+        """logical_or := logical_and (('||' | 'or') logical_and)*   (left-associative)"""
+        left = self.parse_logical_and()
+        while self.peek().type == TokenType.OR:
+            op = self.advance()
+            right = self.parse_logical_and()
+            left = BinaryOpNode(left, op, right)
+        return left
+
+    def parse_logical_and(self):
+        """logical_and := comparison (('&&' | 'and') comparison)*   (left-associative)"""
+        left = self.parse_comparison()
+        while self.peek().type == TokenType.AND:
+            op = self.advance()
+            right = self.parse_comparison()
+            left = BinaryOpNode(left, op, right)
+        return left
+
+    def parse_comparison(self):
+        """comparison := additive (('==' | '!=' | '<' | '>' | '<=' | '>=') additive)*   (left-associative)"""
+        left = self.parse_additive()
+        while self.peek().type in _COMPARISON_TOKENS:
+            op = self.advance()
+            right = self.parse_additive()
+            left = BinaryOpNode(left, op, right)
         return left
 
     def parse_additive(self):
@@ -147,8 +175,8 @@ class Parser:
         return left
 
     def parse_unary(self):
-        """unary := '-' unary | postfix"""
-        if self.peek().type == TokenType.MINUS:
+        """unary := ('-' | '!' | 'not') unary | postfix"""
+        if self.peek().type in (TokenType.MINUS, TokenType.NOT):
             op = self.advance()
             return UnaryOpNode(op, self.parse_unary())
         return self.parse_postfix()
@@ -166,12 +194,12 @@ class Parser:
         """Parses base units: literals, names, calls and parenthesized expressions."""
         token = self.peek()
 
-        if token.type in [TokenType.INT_LIT, TokenType.STR_LIT, TokenType.NUM_LIT, TokenType.CHAR_LIT]:
+        if token.type in [TokenType.INT_LIT, TokenType.STR_LIT, TokenType.NUM_LIT, TokenType.CHAR_LIT, TokenType.BOOL_LIT]:
             return LiteralNode(self.advance())
 
         if token.type == TokenType.LPAREN:
             self.eat(TokenType.LPAREN)
-            expr = self.parse_additive()
+            expr = self.parse_logical_or()
             self.eat(TokenType.RPAREN)
             return expr
 

@@ -1,6 +1,11 @@
 from tokens import TokenType
 from ast_nodes import *
 
+_COMPARISON_OPS = (
+    TokenType.EQ, TokenType.NEQ, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE
+)
+
+
 def _article(type_name):
     return "an" if type_name[0] in "aeiou" else "a"
 
@@ -79,7 +84,8 @@ class SemanticAnalyzer:
             TokenType.INT_LIT: "int",
             TokenType.STR_LIT: "str",
             TokenType.NUM_LIT: "num",
-            TokenType.CHAR_LIT: "char"
+            TokenType.CHAR_LIT: "char",
+            TokenType.BOOL_LIT: "bool"
         }
         result = mapping.get(node.token.type)
         if result is None:
@@ -142,6 +148,18 @@ class SemanticAnalyzer:
                 f"(left: {left_type}, right: {right_type})."
             )
 
+        if op in (TokenType.AND, TokenType.OR):
+            if left_type != "bool" or right_type != "bool":
+                raise Exception(
+                    f"Semantic Error: Operator '{symbol}' requires two bool operands, "
+                    f"got {left_type} and {right_type}."
+                )
+            node.result_type = "bool"
+            return "bool"
+
+        if op in _COMPARISON_OPS:
+            return self._check_comparison(node, left_type, right_type)
+
         # No implicit conversion: both operands must have exactly the same type.
         if op == TokenType.PLUS and left_type == right_type and left_type in ("str", "int", "num"):
             node.result_type = left_type
@@ -170,8 +188,37 @@ class SemanticAnalyzer:
             f"(int or num), got {left_type} and {right_type}."
         )
 
+    def _check_comparison(self, node, left_type, right_type):
+        symbol = node.op.value
+        if {left_type, right_type} == {"int", "num"}:
+            raise Exception(
+                f"Semantic Error: Cannot apply '{symbol}' to {left_type} and {right_type}. "
+                "Mapple does not convert numbers implicitly. Convert one side first, "
+                "for example with .num or .int."
+            )
+        if node.op.type in (TokenType.EQ, TokenType.NEQ):
+            if left_type != right_type:
+                raise Exception(
+                    f"Semantic Error: Cannot compare {left_type} with {right_type} using '{symbol}'. "
+                    "Both sides must have the same type."
+                )
+        elif left_type != right_type or left_type not in ("int", "num"):
+            raise Exception(
+                f"Semantic Error: Operator '{symbol}' requires two int or two num operands, "
+                f"got {left_type} and {right_type}."
+            )
+        node.result_type = "bool"
+        return "bool"
+
     def visit_UnaryOpNode(self, node):
         operand_type = self.visit(node.operand)
+        if node.op.type == TokenType.NOT:
+            if operand_type != "bool":
+                raise Exception(
+                    f"Semantic Error: Operator '{node.op.value}' requires a bool operand, "
+                    f"got {operand_type}."
+                )
+            return "bool"
         if operand_type not in ("int", "num"):
             raise Exception(
                 f"Semantic Error: Operator '{node.op.value}' requires an int or num operand, "
@@ -183,6 +230,7 @@ class SemanticAnalyzer:
         """Handles UOM calls: age.str or input().int[cite: 74, 75]."""
         obj_type = self.visit(node.obj)
         method = node.member # e.g., 'str', 'int'
+        node.obj_type = obj_type  # the code generator needs it to pick the right conversion
 
         # Rule: Any type can call its own name as a method (no-op) or a valid conversion
         if method == obj_type:
@@ -217,5 +265,5 @@ class SemanticAnalyzer:
 
     def visit_PrintNode(self, node):
         # print() can take any valid expression [cite: 26, 46]
-        self.visit(node.expression)
+        node.expr_type = self.visit(node.expression)  # the code generator prints bool as true/false
         return None

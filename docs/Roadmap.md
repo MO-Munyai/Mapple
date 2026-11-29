@@ -17,7 +17,7 @@ Current version: **v0.1.8**. The compiler pipeline is complete for a small subse
 | # | Phase | Status |
 |---|---|---|
 | 1 | Assignment | Complete |
-| 2 | Control flow (`if`, `else`, `while`, comparisons, `bool`) | Planned |
+| 2 | Control flow (`bool`, comparisons and logical operators done; `if`, `else`, `while` still to do) | In progress |
 | 3 | Arrays | Planned |
 | 4 | Functions | Planned |
 | 5 | Modules | Planned |
@@ -27,14 +27,16 @@ The README has the detailed scope and completion criteria for each phase.
 
 ## What Works Today (v0.1.8)
 
-- `let <int|num|str> name = expr;` and `let <type> name;`
+- `let <int|num|str|bool> name = expr;` and `let <type> name;`
 - Reassignment, with declaration-before-use and type checking
 - `print(expr);`
 - `input()` / `input("prompt")`
 - Conversions: `.int`, `.num`, `.str`, `.bool` (from `str`), `.char` (from `str`, emitted unchanged)
 - Arithmetic: `+ - * / %`, unary `-`, parentheses, precedence and left associativity. Both operands must have the same type. `int / int` truncates toward zero and `%` takes the sign of the left operand, as in Java
 - No implicit conversion anywhere: `let num x = 5;` and `int + num` are errors
-- Literals: `int`, `num`, `str`, `char` (print only)
+- Literals: `int`, `num`, `str`, `char` (print only), `true` / `false`
+- Logical operators `&&` / `and`, `||` / `or`, `!` / `not` (interchangeable, Java precedence, short-circuit, `bool` operands only)
+- `bool` variables and comparisons `== != < > <= >=` (equality on same-type operands, ordering on two `int`s or two `num`s). A `bool` prints as `true` / `false`. `.bool` accepts only "true" and "false"
 - `//` comments
 - CLI: `mppl run|pause|resume|stop <file>.mp`; programs run as a child process with no generated file on disk
 
@@ -70,9 +72,13 @@ Remaining: `++` / `--` and compound assignment.
 
 ### Control Flow
 
+Done: the `bool` type, `true` / `false`, the comparison operators and the logical operators.
+
+Remaining:
+
 - `if` / `else` / `while` with the block syntax from the spec (`if (cond): ... ;`).
-- Comparison and logical operators.
-- `true` / `false` literals and a declarable `bool`.
+- Ordering comparisons on `str` / `char` if wanted.
+- A declarable `char` (the spec's example `let char initial = 'C';` is rejected today).
 
 ### Functions
 
