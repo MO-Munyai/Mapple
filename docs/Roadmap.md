@@ -10,7 +10,7 @@ Current version: **v0.2.0**. The compiler pipeline is complete for a small subse
 | Parser | `src/parser.py` | Done for declarations, assignment, print, `+`, calls and conversions. `func` / `class` are placeholders. |
 | Semantic analysis | `src/semantic_analyzer.py` | Done for the current subset. Declaration before use, initialization tracking, type matching, `int` to `num` widening, conversion table, callability. |
 | Code generation | `src/code_generator.py` | Done for the current subset. Transpiles to Python 3. |
-| CLI | `src/main.py`, `mppl`, `mppl.bat` | Done. `--version`, `--doctor`, `--show-python`, installers for Windows and macOS. |
+| CLI | `src/main.py`, `src/process_control.py`, `mppl`, `mppl.bat` | Done. `run`, `pause`, `resume`, `stop`, `--show-python`, `--version`, `--doctor`. Programs run in memory with no output file. Installers for Windows and macOS. |
 
 ## Language Phases
 
@@ -35,6 +35,7 @@ The README has the detailed scope and completion criteria for each phase.
 - `+` on matching `str`, `int`, `num`, and mixed `int` / `num` (widens to `num`)
 - Literals: `int`, `num`, `str`, `char` (print only)
 - `//` comments
+- CLI: `mppl run|pause|resume|stop <file>.mp`; programs run as a child process with no generated file on disk
 
 ## Hardening Backlog (Phase 5.1)
 
@@ -59,6 +60,7 @@ These are not part of the numbered bug list but affect day-to-day use:
 - `+` is right-associative and there is no precedence or parenthesized grouping. This needs to be fixed before `-` is added, or `10 - 3 - 2` will evaluate wrongly.
 - Parser errors carry no line or column.
 - `--doctor` crashes on Windows consoles that use `cp1252` because of the emoji in its output.
+- Pause / resume / stop track the program by process id. A force-killed `run` terminal can leave a stale record, and pid reuse could make `stop` hit an unrelated process. A creation-time check would close this.
 - There is no automated test runner. The suites in `tests/errors/` and `tests/pressure/` are checked by hand.
 - `install.bat` writes the full expanded PATH back with `setx`, which can duplicate entries or truncate at 1024 characters.
 

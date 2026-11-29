@@ -46,6 +46,7 @@ The compiler uses only the Python standard library:
 - `os`
 - `subprocess`
 - `enum`
+- `json`, `hashlib`, `signal`, `time` and `ctypes` (process control)
 
 ## Repository Layout
 
@@ -82,6 +83,7 @@ Mapple/
     lexer.py
     main.py
     parser.py
+    process_control.py
     semantic_analyzer.py
     tokens.py
 ```
@@ -89,6 +91,7 @@ Mapple/
 Important paths:
 
 - [`src/main.py`](src/main.py) is the CLI entry point and compiler pipeline coordinator.
+- [`src/process_control.py`](src/process_control.py) tracks running programs and implements pause, resume and stop.
 - [`src/lexer.py`](src/lexer.py) converts raw source text into tokens.
 - [`src/tokens.py`](src/tokens.py) defines token types and token metadata.
 - [`src/parser.py`](src/parser.py) builds the current AST representation.
@@ -107,13 +110,13 @@ Important paths:
 From the project directory:
 
 ```powershell
-python src\main.py examples\hello_world.mp
+python src\main.py run examples\hello_world.mp
 ```
 
 On macOS or Linux:
 
 ```bash
-python3 src/main.py examples/hello_world.mp
+python3 src/main.py run examples/hello_world.mp
 ```
 
 When run normally, the compiler:
@@ -123,29 +126,22 @@ When run normally, the compiler:
 3. Parses the tokens into AST nodes.
 4. Runs semantic validation.
 5. Generates Python code.
-6. Writes a generated Python file next to the input file.
-7. Executes that generated Python file.
+6. Starts a child process that compiles the file again and runs the generated Python in memory.
 
-For example:
+No intermediate file is written. The program runs as a separate process so it can be paused, resumed and stopped from another terminal (see the [CLI Reference](#cli-reference)). For example:
 
 ```powershell
-python src\main.py examples\hello_world.mp
+python src\main.py run examples\hello_world.mp
 ```
 
-Creates:
+compiles the program and runs it immediately.
 
-```text
-examples\hello_world_output.py
-```
-
-Then executes it.
-
-### Show Generated Python Without Writing An Output File
+### Show Generated Python Without Running It
 
 Use `--show-python` when you want to inspect the generated Python:
 
 ```powershell
-python src\main.py examples\hello_mapple.mp --show-python
+python src\main.py run examples\hello_mapple.mp --show-python
 ```
 
 Example generated output:
@@ -156,7 +152,7 @@ version = "v0.2.0"
 print(("Current " + (str(name) + (" version is " + str(version)))))
 ```
 
-This mode returns after printing the generated Python and does not write or execute an output file.
+This mode returns after printing the generated Python and does not run it.
 
 ### Windows Launcher
 
@@ -170,7 +166,7 @@ python "%~dp0src\main.py" %*
 After the project directory is on your PATH, run:
 
 ```powershell
-mppl examples\hello_world.mp
+mppl run examples\hello_world.mp
 mppl --version
 mppl --doctor
 ```
@@ -210,7 +206,7 @@ chmod +x ./mppl
 Then run:
 
 ```bash
-./mppl examples/hello_world.mp
+./mppl run examples/hello_world.mp
 ```
 
 ### macOS Setup Script
@@ -232,30 +228,53 @@ The project notes still list "fix the mac setup and files" as an outstanding ite
 ## CLI Reference
 
 ```text
-mppl <filename>.mp [--show-python]
+mppl run <file>.mp [--show-python]
+mppl pause <file>.mp
+mppl resume <file>.mp
+mppl stop <file>.mp
 mppl --version
 mppl --doctor
 ```
 
-### `mppl <filename>.mp`
+Running `mppl` with a bare file name (`mppl hello.mp`) is an error. It prints a hint to use `mppl run hello.mp`.
+
+Commands exit with `0` on success and `1` on any error.
+
+### `mppl run <file>.mp`
 
 Compiles and runs a Mapple source file.
 
-Example:
-
 ```powershell
-mppl examples\test_file.mp
+mppl run examples\test_file.mp
 ```
 
-Output behavior:
+- The file is compiled first. Lexer, parser and semantic problems are reported as `COMPILER ERROR: <message>` and nothing runs.
+- The program then runs in a child process, with the same Python interpreter that launched the compiler. No output file is written.
+- `input()` reads from the terminal as normal, and output appears in the same terminal.
+- If the program fails while running (for example `"abc".int`), it prints `--- [MPPL] Execution failed: <ErrorType>: <message> ---`.
+- Ctrl+C prints `--- [MPPL] Interrupted ---`.
+- The command returns when the program finishes, fails, or is stopped.
+- A file can only run once at a time. Running it again while it is active is an error.
 
-- Writes generated Python to `<filename>_output.py`.
-- Runs the generated file with `sys.executable`.
-- Prints an execution failure message if the generated Python exits with a non-zero code.
+### `mppl pause <file>.mp`
 
-### `mppl <filename>.mp --show-python`
+Pauses the running program. Run this from a second terminal while `run` is active in the first. The program freezes where it is, including while it waits at `input()`, and `run` keeps waiting.
 
-Prints the generated Python code and exits before writing or executing an output file.
+### `mppl resume <file>.mp`
+
+Resumes a program that was paused with `pause`. It is an error if the program is not paused.
+
+### `mppl stop <file>.mp`
+
+Kills the running program, whether it is running or paused. The `run` terminal prints `--- [MPPL] Stopped: <file> ---`.
+
+A program also ends on its own when it runs to completion or fails with an error. After that, `pause`, `resume` and `stop` report that the file is not running.
+
+How it works: `run` records the child process id in `~/.mapple/runs/` (one small JSON file per running program, keyed by the file's full path) and removes it when the program ends. `pause` and `resume` suspend and continue that process (`NtSuspendProcess` on Windows, `SIGSTOP` / `SIGCONT` elsewhere), and `stop` terminates it. Files are matched by full path, so `hello.mp` and `.\hello.mp` are the same program.
+
+### `mppl run <file>.mp --show-python`
+
+Prints the generated Python code and exits without running it.
 
 ### `mppl --version`
 
@@ -550,9 +569,9 @@ The compiler is a direct multi-phase pipeline coordinated by `run_compiler()` in
 
 ### 1. CLI And File Loading
 
-`main.py` reads command-line arguments from `sys.argv`.
+`main.py` reads command-line arguments from `sys.argv`. The first argument is the command (`run`, `pause`, `resume` or `stop`) and the second is the file.
 
-Special commands:
+Special flags:
 
 - `--version`
 - `--doctor`
@@ -717,19 +736,21 @@ Generation is intentionally direct. There is no bytecode, VM, optimizer, linker,
 
 ### 8. Output And Execution
 
-In normal mode, `main.py` writes generated Python next to the input file:
-
-```text
-<source_name>_output.py
-```
-
-It then executes that file using:
+`mppl run` compiles the file to check it, then starts a child process:
 
 ```python
-subprocess.run([sys.executable, output_file])
+subprocess.Popen([sys.executable, "<path to main.py>", "--child", file_path])
 ```
 
-This means Mapple programs run with the same Python interpreter used to launch the compiler.
+`--child` is an internal flag. The child compiles the file again and runs the generated Python in memory:
+
+```python
+exec(compile(python_code, "<generated>", "exec"), {"__name__": "__main__"})
+```
+
+No file is written. The parent records the child's process id with [`src/process_control.py`](src/process_control.py), waits for it, and removes the record when it exits. `pause`, `resume` and `stop` look that record up by file path.
+
+Runtime failures in the generated code are caught in the child and reported as `--- [MPPL] Execution failed: <ErrorType>: <message> ---`, with no Python traceback. The child exits with `1` in that case.
 
 ## Current Examples
 
@@ -903,7 +924,9 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - There is no source map from generated Python back to Mapple lines.
 - Placeholder parser outputs for classes and functions are ignored (they are plain Python strings, not real AST nodes).
 - Unknown AST node types cause a `Code Generation Error` rather than being silently ignored.
-- Generated files are written beside the source file and can overwrite previous generated output with the same name.
+- Generated Python is never written to disk in normal mode. Use `--show-python` to see it.
+- The generated program is a normal Python process with your user's permissions. It is not sandboxed.
+- `pause`, `resume` and `stop` find the program through a record of its process id. If the `run` terminal is force-killed, a stale record can be left behind until the next `mppl` command notices the process has gone. Process ids can be reused by the operating system, so a stale record is a small risk of `stop` hitting an unrelated process.
 
 ### CLI And Installation
 
@@ -926,42 +949,36 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 
 ```powershell
 python src\main.py --version
-python src\main.py examples\hello_world.mp --show-python
-python src\main.py examples\hello_mapple.mp --show-python
-python src\main.py examples\assignment_basic.mp --show-python
-python src\main.py examples\assignment_expr_rhs.mp --show-python
-python src\main.py examples\assignment_str_reassign.mp --show-python
-python src\main.py examples\assignment_num_reassign.mp --show-python
-python src\main.py examples\assignment_multiple.mp --show-python
-python src\main.py examples\assignment_uom_rhs.mp --show-python
-python src\main.py examples\assignment_uninit.mp --show-python
+python src\main.py run examples\hello_world.mp --show-python
+python src\main.py run examples\hello_mapple.mp --show-python
+python src\main.py run examples\assignment_basic.mp --show-python
+python src\main.py run examples\assignment_expr_rhs.mp --show-python
+python src\main.py run examples\assignment_str_reassign.mp --show-python
+python src\main.py run examples\assignment_num_reassign.mp --show-python
+python src\main.py run examples\assignment_multiple.mp --show-python
+python src\main.py run examples\assignment_uom_rhs.mp --show-python
+python src\main.py run examples\assignment_uninit.mp --show-python
 ```
 
 ### Error tests (should all produce a COMPILER ERROR)
 
 ```powershell
-python src\main.py tests\errors\assignment_type_error.mp
-python src\main.py tests\errors\assignment_type_error_num_to_int.mp
-python src\main.py tests\errors\assignment_type_error_int_to_str.mp
-python src\main.py tests\errors\assignment_undeclared.mp
-python src\main.py tests\errors\assignment_chain_error.mp
-python src\main.py tests\errors\assignment_invalid_target.mp
-python src\main.py tests\errors\parser_error_bad_type.mp
-python src\main.py tests\errors\lexer_error_unterminated_string.mp
-python src\main.py tests\errors\lexer_error_bad_number.mp
-python src\main.py tests\errors\lexer_error_unknown_char.mp
+python src\main.py run tests\errors\assignment_type_error.mp
+python src\main.py run tests\errors\assignment_type_error_num_to_int.mp
+python src\main.py run tests\errors\assignment_type_error_int_to_str.mp
+python src\main.py run tests\errors\assignment_undeclared.mp
+python src\main.py run tests\errors\assignment_chain_error.mp
+python src\main.py run tests\errors\assignment_invalid_target.mp
+python src\main.py run tests\errors\parser_error_bad_type.mp
+python src\main.py run tests\errors\lexer_error_unterminated_string.mp
+python src\main.py run tests\errors\lexer_error_bad_number.mp
+python src\main.py run tests\errors\lexer_error_unknown_char.mp
 ```
 
-Running without `--show-python` writes generated files:
+Running without `--show-python` compiles and runs the program. No files are created:
 
 ```powershell
-python src\main.py examples\hello_world.mp
-```
-
-This creates or overwrites:
-
-```text
-examples\hello_world_output.py
+python src\main.py run examples\hello_world.mp
 ```
 
 ## Development Phases
@@ -1003,7 +1020,7 @@ Implemented:
 Run a happy-path example:
 
 ```powershell
-python src\main.py examples\assignment_basic.mp --show-python
+python src\main.py run examples\assignment_basic.mp --show-python
 ```
 
 Expected generated Python:

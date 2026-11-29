@@ -3,4 +3,3 @@ __pycache__/
 ~$*.tmp
 internal-docs/
 mapple-vscode-extension/
-*_output.py
