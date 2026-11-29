@@ -78,6 +78,10 @@ class Lexer:
                     self.add_token(TokenType.PLUS_PLUS, "++")
                 else:
                     self.add_token(TokenType.PLUS, "+")
+            elif char == '-': self.add_token(TokenType.MINUS, "-")
+            elif char == '*': self.add_token(TokenType.MUL, "*")
+            elif char == '%': self.add_token(TokenType.MOD, "%")
+            elif char == ',': self.add_token(TokenType.COMMA, ",")
             elif char == '.': self.add_token(TokenType.DOT, ".")
             elif char == '=': self.add_token(TokenType.ASSIGN, "=")
             elif char == '(': self.add_token(TokenType.LPAREN, "(")

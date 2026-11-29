@@ -106,19 +106,17 @@ class Parser:
         return PrintNode(expr)
 
     def parse_expression(self):
-        """Handles UOM dot-access and binary operations."""
-        left = self.parse_primary()
-        
-        # Handle Method/Member Access (UOM) [cite: 33, 51]
-        while self.peek().type == TokenType.DOT:
-            self.eat(TokenType.DOT)
-            member = self.eat(TokenType.ID).value
-            left = MemberAccessNode(left, member)
-            
-        # Handle Binary Operations (Assignment or Addition) [cite: 27, 59]
+        """expression := additive ('=' expression)?"""
+        left = self.parse_additive()
+
         if self.peek().type == TokenType.ASSIGN:
             self.eat(TokenType.ASSIGN)
             right = self.parse_expression()
+            if isinstance(left, BinaryOpNode):
+                raise Exception(
+                    "Syntax Error: Assignment '=' is not allowed inside an arithmetic expression. "
+                    "Move the assignment to its own statement."
+                )
             if not isinstance(left, VarAccessNode):
                 raise Exception(
                     f"Syntax Error: Invalid assignment target '{left}'. "
@@ -127,38 +125,71 @@ class Parser:
             if isinstance(right, AssignmentNode):
                 raise Exception("Syntax Error: Chained assignment is not supported.")
             return AssignmentNode(left.name, right)
-        
-        if self.peek().type == TokenType.PLUS:
-            op = self.eat(TokenType.PLUS)
-            right = self.parse_expression()
-            if isinstance(right, AssignmentNode):
-                raise Exception(
-                    "Syntax Error: Assignment '=' is not allowed inside an arithmetic expression. "
-                    "Move the assignment to its own statement."
-                )
-            return BinaryOpNode(left, op, right)
-            
+
         return left
 
+    def parse_additive(self):
+        """additive := term (('+' | '-') term)*   (left-associative)"""
+        left = self.parse_term()
+        while self.peek().type in (TokenType.PLUS, TokenType.MINUS):
+            op = self.advance()
+            right = self.parse_term()
+            left = BinaryOpNode(left, op, right)
+        return left
+
+    def parse_term(self):
+        """term := unary (('*' | '/' | '%') unary)*   (left-associative)"""
+        left = self.parse_unary()
+        while self.peek().type in (TokenType.MUL, TokenType.DIV, TokenType.MOD):
+            op = self.advance()
+            right = self.parse_unary()
+            left = BinaryOpNode(left, op, right)
+        return left
+
+    def parse_unary(self):
+        """unary := '-' unary | postfix"""
+        if self.peek().type == TokenType.MINUS:
+            op = self.advance()
+            return UnaryOpNode(op, self.parse_unary())
+        return self.parse_postfix()
+
+    def parse_postfix(self):
+        """postfix := primary ('.' ID)*   -- UOM conversions such as age.str"""
+        node = self.parse_primary()
+        while self.peek().type == TokenType.DOT:
+            self.eat(TokenType.DOT)
+            member = self.eat(TokenType.ID).value
+            node = MemberAccessNode(node, member)
+        return node
+
     def parse_primary(self):
-        """Parses base units like literals and function calls."""
+        """Parses base units: literals, names, calls and parenthesized expressions."""
         token = self.peek()
-        
+
         if token.type in [TokenType.INT_LIT, TokenType.STR_LIT, TokenType.NUM_LIT, TokenType.CHAR_LIT]:
             return LiteralNode(self.advance())
-            
+
+        if token.type == TokenType.LPAREN:
+            self.eat(TokenType.LPAREN)
+            expr = self.parse_additive()
+            self.eat(TokenType.RPAREN)
+            return expr
+
         if token.type in [TokenType.ID, TokenType.INPUT, TokenType.INT_TYPE, TokenType.STR_TYPE]:
             name_node = VarAccessNode(self.advance())
-            
-            # Handle Function/Method Call with Arguments 
+
+            # Function/method call: name(arg, arg, ...)
             if self.peek().type == TokenType.LPAREN:
                 self.eat(TokenType.LPAREN)
                 args = []
                 if self.peek().type != TokenType.RPAREN:
                     args.append(self.parse_expression())
+                    while self.peek().type == TokenType.COMMA:
+                        self.eat(TokenType.COMMA)
+                        args.append(self.parse_expression())
                 self.eat(TokenType.RPAREN)
                 return CallNode(name_node, args)
-            
+
             return name_node
-        
+
         raise Exception(f"Unexpected token in expression: {token}")

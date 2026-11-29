@@ -9,7 +9,9 @@
 - `print(...)` and `input(...)` with a `.<type>` suffix to convert the result
 - `//` single-line comments
 - Dot-style conversions (`.str`, `.int`, `.num`)
-- `+` on matching types, and `str + int` rejected
+- Arithmetic `+ - * / %` on matching types, with `str + int` rejected and `int + num` rejected
+- Operator precedence, left associativity and parentheses in expressions
+- Negative numbers, through unary minus
 - Greedy `;` / `;;` and `:` / `::` scanning
 
 ## Differs from the spec
@@ -17,12 +19,11 @@
 | Topic | Spec | Compiler |
 |---|---|---|
 | Execution model | Compiled, with machine code or bytecode still undecided | Transpiles to Python 3 and runs it with the same interpreter |
-| `int + num` | Error unless cast explicitly (`a.num + b`) | Allowed. `int` widens to `num` in declarations, assignments and `+` |
+| Implicit conversion | None in v0.1 (`int + num` is an error unless cast, e.g. `a.num + b`) | Matches inside expressions. Declarations and assignments still widen `int` into `num` (`let num x = 5;`) |
 | Types | `int`, `num`, `str`, `char`, `bool` | Only `int`, `num`, `str` can be declared. `char` literals exist; `bool` exists only as the result of `.bool` |
-| Literals | `true`, `false`, negative numbers | Not available (`-` is not lexed, no boolean literals) |
-| Operators | `+ - * / % ++ --` and `< > == <= >=` | Only `+` works end to end. `/` and `++` lex but do not parse. `-`, `*`, `%`, `--` and all comparisons are not lexed |
-| Grouping | Parentheses in expressions | Not parsed (only call and print parentheses) |
-| Precedence | Layered grammar (Term / Factor) | None. `+` is right-recursive |
+| Literals | `true`, `false` | Not available (no boolean literals) |
+| Operators | `+ - * / % ++ --` and `< > == <= >=` | `+ - * / %` work. `++` lexes but does not parse. `--` and all comparisons are not supported |
+| `int / int` | Not specified | Integer division (`7 / 2` is `3`), emitted as Python `//` (rounds down) |
 | Comments | `/* ... */` block comments | Not implemented |
 | Functions | `func name([let type param]):` ... `;`, inside classes or global | Parsed, then rejected with a `Not Implemented` error |
 | Classes | `class Name:: ... ;;` | Parsed, then rejected with a `Not Implemented` error |

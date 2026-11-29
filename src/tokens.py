@@ -19,7 +19,7 @@ class TokenType(Enum):
     COLON = auto(); D_COLON = auto()        # : and ::
     STMT_END = auto(); CLASS_END = auto()  # ; and ;;
     
-    LPAREN = auto(); RPAREN = auto()
+    LPAREN = auto(); RPAREN = auto(); COMMA = auto()
     EOF = auto()
 
 class Token:

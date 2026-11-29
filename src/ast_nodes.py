@@ -28,9 +28,19 @@ class BinaryOpNode(ASTNode):
         self.left = left
         self.op = op_token
         self.right = right
+        self.result_type = None      # Set by the semantic analyzer (the code generator needs it for int '/')
 
     def __repr__(self):
         return f"BinaryOp({self.left} {self.op.value} {self.right})"
+
+class UnaryOpNode(ASTNode):
+    """Represents a prefix operator: -x, -5."""
+    def __init__(self, op_token, operand):
+        self.op = op_token
+        self.operand = operand
+
+    def __repr__(self):
+        return f"UnaryOp({self.op.value}{self.operand})"
 
 # --- Statements (Complete instructions) ---
 

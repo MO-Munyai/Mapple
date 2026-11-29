@@ -32,7 +32,8 @@ The README has the detailed scope and completion criteria for each phase.
 - `print(expr);`
 - `input()` / `input("prompt")`
 - Conversions: `.int`, `.num`, `.str`, `.bool` (from `str`), `.char` (from `str`, emitted unchanged)
-- `+` on matching `str`, `int`, `num`, and mixed `int` / `num` (widens to `num`)
+- Arithmetic: `+ - * / %`, unary `-`, parentheses, precedence and left associativity. Both operands must have the same type (`int` / `int` is integer division)
+- `int` widens to `num` in declarations and assignments, but not inside expressions
 - Literals: `int`, `num`, `str`, `char` (print only)
 - `//` comments
 - CLI: `mppl run|pause|resume|stop <file>.mp`; programs run as a child process with no generated file on disk
@@ -41,7 +42,7 @@ The README has the detailed scope and completion criteria for each phase.
 
 Round 1 is complete. It fixed the parser arithmetic and assignment interaction (BUG-01), scalar callability (BUG-03), uninitialized variable detection (BUG-04), conversion lookup direction (BUG-07), `.bool` codegen (BUG-08), mandatory semicolons (BUG-15) and `int` to `num` widening (BUG-16).
 
-Round 2 has fixed char literal parsing (NEW-06) and widening inside arithmetic (NEW-02). NEW-01 (`let num x = 5;` stored a Python int) is fixed: widened values are now emitted as `float(...)`. Still open:
+Round 2 fixed char literal parsing (NEW-06). It also added widening inside arithmetic (NEW-02), which was later removed again: the spec allows no implicit `int` / `num` mixing in expressions, so `int + num` is an error. NEW-01 (`let num x = 5;` stored a Python int) is fixed: widened values are now emitted as `float(...)`. Still open:
 
 | ID | Area | Problem |
 |---|---|---|
@@ -53,9 +54,9 @@ Round 2 has fixed char literal parsing (NEW-06) and widening inside arithmetic (
 
 These are not part of the numbered bug list but affect day-to-day use:
 
-- `-`, `*`, `%` are not lexed, and `/` and `++` are lexed but not parsed. The semantic rules for the arithmetic operators already exist.
-- `,` is not lexed, so calls cannot take more than one argument.
-- `+` is right-associative and there is no precedence or parenthesized grouping. This needs to be fixed before `-` is added, or `10 - 3 - 2` will evaluate wrongly.
+- `++` is lexed but not parsed, and there is no `--`.
+- Division by zero is not detected at compile time (it raises `ZeroDivisionError` when the program runs).
+- Declaration and assignment widening (`let num x = 5;`) still differs from the spec, which allows no implicit conversion at all.
 - Parser errors carry no line or column.
 - Pause / resume / stop track the program by process id. A force-killed `run` terminal can leave a stale record, and pid reuse could make `stop` hit an unrelated process. A creation-time check would close this.
 - `tests/run_tests.py` checks compilation only (generated Python or error message). Nothing executes programs, and there are no isolated unit tests for the lexer, parser, analyzer or generator.
@@ -65,9 +66,8 @@ These are not part of the numbered bug list but affect day-to-day use:
 
 ### Arithmetic
 
-- Lex `-`, `*`, `%`; parse `/` and `++`.
-- Replace the single right-recursive `+` rule with precedence levels and left associativity.
-- Add parenthesized expressions.
+Done: `+ - * / %`, unary `-`, parentheses, precedence, left associativity and call argument lists.
+Remaining: `++` / `--` and compound assignment.
 
 ### Control Flow
 

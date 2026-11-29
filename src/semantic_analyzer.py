@@ -124,37 +124,51 @@ class SemanticAnalyzer:
         left_type = self.visit(node.left)
         right_type = self.visit(node.right)
         op = node.op.type
+        symbol = node.op.value
 
         if left_type is None or right_type is None:
             raise Exception(
-                f"Semantic Error: Cannot apply operator '{node.op.value}' — "
+                f"Semantic Error: Cannot apply operator '{symbol}' — "
                 f"one or both operands have no resolvable type "
                 f"(left: {left_type}, right: {right_type})."
             )
 
+        # No implicit conversion: both operands must have exactly the same type.
+        if op == TokenType.PLUS and left_type == right_type and left_type in ("str", "int", "num"):
+            node.result_type = left_type
+            return left_type
+
+        if op in (TokenType.MINUS, TokenType.MUL, TokenType.DIV, TokenType.MOD) \
+                and left_type == right_type and left_type in ("int", "num"):
+            node.result_type = left_type
+            return left_type
+
+        if {left_type, right_type} == {"int", "num"}:
+            raise Exception(
+                f"Semantic Error: Cannot apply '{symbol}' to {left_type} and {right_type}. "
+                "Mapple does not convert numbers implicitly. Convert one side first, "
+                "for example with .num or .int."
+            )
+
         if op == TokenType.PLUS:
-            if left_type == "str" and right_type == "str":
-                return "str"
-            if left_type == "int" and right_type == "int":
-                return "int"
-            if left_type == "num" and right_type == "num":
-                return "num"
-            if self._is_widening(left_type, right_type) or self._is_widening(right_type, left_type):
-                return "num"
             raise Exception(
                 f"Semantic Error: Cannot add {left_type} and {right_type}. "
                 "Both sides must be the same type. Use .str to convert first."
             )
 
-        if op in [TokenType.MINUS, TokenType.MUL, TokenType.DIV, TokenType.MOD]:
-            if left_type == right_type and left_type in ["int", "num"]:
-                return left_type
-            if self._is_widening(left_type, right_type) or self._is_widening(right_type, left_type):
-                return "num"
+        raise Exception(
+            f"Semantic Error: Operator '{symbol}' requires matching numeric types "
+            f"(int or num), got {left_type} and {right_type}."
+        )
+
+    def visit_UnaryOpNode(self, node):
+        operand_type = self.visit(node.operand)
+        if operand_type not in ("int", "num"):
             raise Exception(
-                f"Semantic Error: Operator '{node.op.value}' requires matching numeric types "
-                f"(int or num), got {left_type} and {right_type}."
+                f"Semantic Error: Operator '{node.op.value}' requires an int or num operand, "
+                f"got {operand_type}."
             )
+        return operand_type
 
     def visit_MemberAccessNode(self, node):
         """Handles UOM calls: age.str or input().int[cite: 74, 75]."""
@@ -179,6 +193,13 @@ class SemanticAnalyzer:
 
     def visit_CallNode(self, node):
         if isinstance(node.callee, VarAccessNode) and node.callee.name == "input":
+            if len(node.arguments) > 1:
+                raise Exception(
+                    f"Semantic Error: input() takes at most one argument (the prompt), "
+                    f"got {len(node.arguments)}."
+                )
+            for argument in node.arguments:
+                self.visit(argument)
             return "str"
 
         callee_type = self.visit(node.callee)

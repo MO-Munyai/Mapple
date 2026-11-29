@@ -61,6 +61,7 @@ Mapple/
     hello_world.mp
     hello_mapple.mp
     test_file.mp
+    arithmetic.mp
     assignment_basic.mp
     assignment_expr_rhs.mp
     assignment_str_reassign.mp
@@ -412,7 +413,7 @@ Important details:
 - A string with no closing `"` raises a lexer error with the starting line.
 - A char literal must hold exactly one character, otherwise the lexer raises an error.
 - A number with more than one decimal point (`1.2.3`) raises a lexer error.
-- There are no negative literals, because `-` is not lexed.
+- A leading `-` is the unary minus operator, not part of the literal: `-5` is `-` applied to `5`.
 - Integers have no size limit, because they become Python ints.
 
 ### Print
@@ -452,8 +453,8 @@ weight = float(input("Enter your weight: "))
 Current behavior:
 
 - `input(...)` semantically returns `str`.
-- `input` takes zero or one argument. Calls with more cannot be written, because `,` is not part of the lexer yet.
-- The argument is not type-checked. `input(5)` compiles and Python accepts it as the prompt (NEW-03).
+- `input` takes zero or one argument. More than one is a semantic error.
+- The argument expression is checked (an undeclared variable is an error), but its type is not. `input(5)` compiles and Python accepts it as the prompt (NEW-03).
 - Conversions are expressed through member access such as `.int`, `.num`, and `.str`.
 - Invalid user input is handled by Python at runtime, not by Mapple. For example, entering `abc` for `.int` raises Python's `ValueError`.
 
@@ -498,25 +499,52 @@ Conversions can be chained (`s.bool.str`) and can be applied to any expression t
 
 A conversion that the compiler allows can still fail when the program runs. `"abc".int` compiles, and Python raises `ValueError` at runtime.
 
-### String Concatenation And Addition
+### Arithmetic And String Concatenation
 
-The `+` operator is implemented for matching types:
+Operators, from tightest to loosest binding:
+
+| Level | Operators | Notes |
+|---|---|---|
+| 1 | `.int` `.num` `.str` ... | Conversions, applied to the thing on their left: `a + b.str` is `a + (b.str)` |
+| 2 | unary `-` | `-x`, `-5`, `3 - -2` |
+| 3 | `*` `/` `%` | Left to right |
+| 4 | `+` `-` | Left to right |
+
+Parentheses group: `(1 + 2) * 3`. Parentheses can also be followed by a conversion: `(1 + 2).str`.
 
 ```mapple
-let str name = "Mapple";
-let str version = "v0.1.8";
+let int a = 10;
+let int b = 3;
 
-print("Current " + name.str + " version is " + version.str);
+print((a + b * 2).str);    // 16
+print(((a + b) * 2).str);  // 26
+print((a - b - 2).str);    // 5, because it is (a - b) - 2
+print((-a + b).str);       // -7
 ```
 
-Supported semantic combinations:
+Type rules. Both operands must have exactly the same type. There is no implicit conversion in expressions:
 
-- `str + str` returns `str`
-- `int + int` returns `int`
-- `num + num` returns `num`
-- `int + num` or `num + int` returns `num` (implicit widening — `int` promotes to `num`)
+| Operator | Allowed operand types | Result |
+|---|---|---|
+| `+` | `str + str`, `int + int`, `num + num` | same type |
+| `-` `*` `/` `%` | `int` with `int`, `num` with `num` | same type |
+| unary `-` | `int` or `num` | same type |
 
-`+` is parsed right-associatively and has no grouping: `1 + 2 + 3` becomes `(1 + (2 + 3))`, and parenthesized sub-expressions such as `(1 + 2)` are not part of the grammar yet.
+Mixing `int` and `num` is an error. Convert one side first:
+
+```mapple
+let num a = 2.5;
+let int b = 4;
+// print((a * b).str);        // Semantic Error: Cannot apply '*' to num and int
+let num c = a * b.num;        // 10.0
+```
+
+Division and modulo follow Python:
+
+- `int / int` is integer division and returns an `int` (`7 / 2` is `3`). It is emitted as Python `//`, which rounds down, so `-7 / 2` is `-4`.
+- `num / num` is ordinary division (`7.0 / 2.0` is `3.5`).
+- `%` follows Python: the result takes the sign of the right operand (`-7 % 3` is `2`).
+- Dividing by zero is not detected by the compiler. It fails when the program runs, with `ZeroDivisionError`.
 
 Other mixed-type combinations are rejected. For example:
 
@@ -531,17 +559,20 @@ This fails because `str + int` is not allowed. Use:
 print("Age: " + age.str);
 ```
 
+`str` supports only `+`. Using `-`, `*`, `/` or `%` on strings or chars is an error.
+
 ### int / num Widening
 
-`int` values convert to `num` implicitly in three places:
+`int` values convert to `num` implicitly in two places:
 
 - declarations: `let num w = 5;`
 - assignments: `w = count;`
-- arithmetic: `int + num` and `num + int` give `num`
+
+Expressions do not widen. `int + num` is an error (see [Arithmetic](#arithmetic-and-string-concatenation)).
 
 The analyzer marks every declaration or assignment that widens, and the generator wraps the value in `float(...)`. `let num w = 5;` produces Python `w = float(5)`, so `print(w)` shows `5.0`.
 
-No other implicit conversions exist. `num` into `int` is always an error.
+No other implicit conversions exist. `num` into `int` is always an error. The design spec allows no implicit conversion at all, so this declaration and assignment widening is a known difference from it.
 
 ### Declaration Before Use
 
@@ -641,7 +672,7 @@ Implemented in [`src/tokens.py`](src/tokens.py).
 - parentheses
 - EOF
 
-The token set is larger than the currently supported parser and lexer behavior. `MINUS`, `MUL`, and `MOD` exist in `TokenType` but the lexer never emits them, and `,` has no token at all. `/` (`DIV`) and `++` (`PLUS_PLUS`) are emitted by the lexer, but the parser has no rule for either, so using them is a syntax error.
+The token set is larger than the currently supported parser behavior. `++` (`PLUS_PLUS`) is emitted by the lexer, but the parser has no rule for it, so using it is a syntax error. `RETURN` is tokenized but never parsed, and `FUNC`, `CLASS`, `COLON`, `D_COLON` and `CLASS_END` are only used by the `func` and `class` placeholders.
 
 ### 4. Parsing
 
@@ -657,8 +688,22 @@ Currently parsed concrete AST nodes:
 - `LiteralNode`
 - `VarAccessNode`
 - `BinaryOpNode`
+- `UnaryOpNode`
 - `CallNode`
 - `MemberAccessNode`
+
+Expressions use one function per precedence level:
+
+```text
+expression := additive ('=' expression)?
+additive   := term (('+' | '-') term)*
+term       := unary (('*' | '/' | '%') unary)*
+unary      := '-' unary | postfix
+postfix    := primary ('.' ID)*
+primary    := literal | name | name '(' [expression (',' expression)*] ')' | '(' additive ')'
+```
+
+`+ - * / %` are left-associative. An assignment is only accepted when the left side turns out to be a plain variable, which keeps the earlier error messages for `a + b = c`, `5 = 20`, `x.str = "a"` and `a = b = 5`.
 
 Partially parsed placeholders (not real AST nodes):
 
@@ -694,9 +739,11 @@ Semantic analysis walks the AST before code generation and enforces the current 
 - variables must be declared before use
 - variables must be initialized before they are read
 - variable names cannot be redeclared in the same symbol table
-- initializer expression type must match declared variable type (`int → num` widening is the only implicit exception)
-- `+` works on matching `str`, `int`, or `num` operands; `int + num` / `num + int` is also valid via widening
-- rules for `-`, `*`, `/` and `%` exist (matching numeric types or a valid widening) but cannot be reached yet, because the lexer and parser never produce those operators
+- initializer expression type must match declared variable type (`int → num` widening is the only implicit exception, in declarations and assignments only)
+- `+` works on two operands of the same type: `str`, `int` or `num`
+- `-`, `*`, `/` and `%` work on two `int`s or two `num`s, and unary `-` on an `int` or `num`
+- `int` and `num` never mix in an expression, only in declarations and assignments
+- `input(...)` takes at most one argument
 - member conversion must be valid according to the UOM conversion table
 - scalar types (`int`, `num`, `str`, `char`, `bool`) cannot be called as functions
 - `input(...)` returns `str`
@@ -842,7 +889,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - No boolean literals.
 - No comparison operators.
 - No logical operators.
-- No unary operators.
+- No unary operators other than `-`.
 - No string interpolation.
 - No multiline strings.
 - No block comments.
@@ -882,13 +929,11 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 
 ### Arithmetic
 
-- `+` is lexed, parsed, semantically checked, and generated.
-- `-`, `*`, and `%` exist as token types but are not emitted by the lexer, so `10 - 3` is a lexer error.
-- `/` is emitted by the lexer and has semantic rules, but the parser does not parse it, so `10 / 2` is a syntax error.
-- `++` is emitted by the lexer but not parsed.
-- Operator precedence is not implemented. `+` parsing is recursive and right-associative.
-- Parenthesized expressions are not implemented except for function and print call syntax.
-- The `,` character is not lexed, so there is no way to write more than one argument.
+- `+ - * / %`, unary `-`, parentheses and precedence are implemented end to end.
+- `++` is emitted by the lexer but not parsed, and `--` is not lexed as one token.
+- Division by zero is only caught when the program runs.
+- There are no comparison or logical operators.
+- `,` only separates call arguments. Only `input` can be called, and it takes at most one.
 
 ### Type System
 
@@ -896,7 +941,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - Only `int`, `num`, and `str` are usable declaration types.
 - `char` literals can be used in expressions such as `print('x');`, but `char` is not a valid declaration type keyword, and a `char` cannot be assigned to a `str` variable or added to a `str`.
 - `bool` exists only as the result of `.bool`. There are no `true`/`false` literals and no `bool` declarations.
-- `int` to `num` widening is implemented for declarations, assignments and arithmetic. The generated Python converts with `float(...)`.
+- `int` to `num` widening is implemented for declarations and assignments only, not inside expressions. The generated Python converts with `float(...)`.
 - There is no inference.
 - There are no nullable rules.
 - There are no generics.
@@ -943,7 +988,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - After an intentional compiler change, run `python tests/run_tests.py --update`, then read the diff of `tests/expected.json` before committing. Use `-k <text>` to run only matching tests.
 - The runner checks compilation only. It does not execute programs, so runtime behavior and `input()` are not covered.
 - Every file in `examples/` must compile and every file in `tests/errors/` must fail, independent of the recorded results.
-- `examples/` holds 10 happy-path programs. `tests/errors/` holds 10 programs that must fail (type errors, lexer errors, parser errors). `tests/pressure/` holds the pressure suite.
+- `examples/` holds 11 happy-path programs. `tests/errors/` holds 10 programs that must fail (type errors, lexer errors, parser errors). `tests/pressure/` holds the pressure suite.
 - There are no unit tests for lexer, parser, semantic analyzer, code generator, or CLI in isolation.
 - There is no CI configuration.
 
@@ -955,6 +1000,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 python src\main.py --version
 python src\main.py run examples\hello_world.mp --show-python
 python src\main.py run examples\hello_mapple.mp --show-python
+python src\main.py run examples\arithmetic.mp --show-python
 python src\main.py run examples\assignment_basic.mp --show-python
 python src\main.py run examples\assignment_expr_rhs.mp --show-python
 python src\main.py run examples\assignment_str_reassign.mp --show-python
@@ -1241,7 +1287,7 @@ These items support the six focused phases and should be handled when they becom
 3. Add proper source diagnostics with line and column reporting throughout all compiler phases.
 4. ~~Fix conversion table direction~~ — done (BUG-07). Add tests for every allowed and rejected conversion.
 5. ~~Decide whether semicolons are mandatory~~ — done (BUG-15). Semicolons are now mandatory on every statement.
-6. Implement operator precedence as soon as expressions grow beyond the current simple `+` behavior.
+6. ~~Implement operator precedence~~ — done. Expressions now have precedence, left associativity and parentheses.
 7. Harden install scripts to avoid PATH duplication and shell-specific assumptions.
 
 ## Project Status
@@ -1252,8 +1298,8 @@ Mapple v0.1.8 is best understood as a working educational compiler prototype for
 - string, integer, decimal and char literals
 - print
 - input
-- explicit conversion (`.int`, `.num`, `.str`, `.bool`) and implicit `int` to `num` widening
-- simple `+` expressions
+- explicit conversion (`.int`, `.num`, `.str`, `.bool`), plus implicit `int` to `num` widening in declarations and assignments
+- arithmetic with `+ - * / %`, unary minus, parentheses and precedence
 - declaration-before-use and initialization checking
 - basic Python transpilation and execution
 

@@ -57,7 +57,14 @@ class CodeGenerator:
     def visit_BinaryOpNode(self, node):
         left = self.visit(node.left)
         right = self.visit(node.right)
-        return f"({left} {node.op.value} {right})"
+        op = node.op.value
+        # Python's '/' always yields a float; int / int stays an int in Mapple.
+        if node.op.type == TokenType.DIV and node.result_type == "int":
+            op = "//"
+        return f"({left} {op} {right})"
+
+    def visit_UnaryOpNode(self, node):
+        return f"({node.op.value}{self.visit(node.operand)})"
 
     def visit_PrintNode(self, node):
         expr = self.visit(node.expression)

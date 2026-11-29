@@ -1,4 +1,8 @@
 {
+  "examples/arithmetic.mp": {
+    "status": "ok",
+    "output": "a = 10\nb = 3\nprint((\"a + b * 2 = \" + str((a + (b * 2)))))\nprint((\"(a + b) * 2 = \" + str(((a + b) * 2))))\nprint((\"a - b - 2 = \" + str(((a - b) - 2))))\nprint((\"a / b = \" + str((a // b))))\nprint((\"a % b = \" + str((a % b))))\nprint((\"-a + b = \" + str(((-a) + b))))\nratio = (float(a) / float(b))\nprint((\"ratio = \" + str(ratio)))"
+  },
   "examples/assignment_basic.mp": {
     "status": "ok",
     "output": "age = 20\nage = 25\nprint(str(age))"
@@ -29,7 +33,7 @@
   },
   "examples/hello_mapple.mp": {
     "status": "ok",
-    "output": "name = \"Mapple\"\nversion = \"v0.1.8\"\nprint((\"Current \" + (str(name) + (\" version is \" + str(version)))))"
+    "output": "name = \"Mapple\"\nversion = \"v0.1.8\"\nprint((((\"Current \" + str(name)) + \" version is \") + str(version)))"
   },
   "examples/hello_world.mp": {
     "status": "ok",
@@ -37,7 +41,7 @@
   },
   "examples/test_file.mp": {
     "status": "ok",
-    "output": "name = str(input(\"Enter your name: \"))\nsurname = str(input(\"Enter your surname: \"))\nage = int(input(\"Enter your age: \"))\nweight = float(input(\"Enter your weight: \"))\nprint((\"Hello \" + (str(name) + (\" \" + surname))))\nprint((\"You are \" + (str(age) + \" years old.\")))\nprint((\"You weigh \" + (str(weight) + \" kgs\")))"
+    "output": "name = str(input(\"Enter your name: \"))\nsurname = str(input(\"Enter your surname: \"))\nage = int(input(\"Enter your age: \"))\nweight = float(input(\"Enter your weight: \"))\nprint((((\"Hello \" + str(name)) + \" \") + surname))\nprint(((\"You are \" + str(age)) + \" years old.\"))\nprint(((\"You weigh \" + str(weight)) + \" kgs\"))"
   },
   "tests/errors/assignment_chain_error.mp": {
     "status": "error",
@@ -78,6 +82,122 @@
   "tests/errors/parser_error_bad_type.mp": {
     "status": "error",
     "output": "Syntax Error at line 3: Expected a type keyword (int, num, str) after 'let', got 'foo'."
+  },
+  "tests/pressure/A01_precedence_mul_over_add.mp": {
+    "status": "ok",
+    "output": "x = (1 + (2 * 3))\nprint(str(x))"
+  },
+  "tests/pressure/A02_left_assoc_subtraction.mp": {
+    "status": "ok",
+    "output": "x = ((10 - 3) - 2)\nprint(str(x))"
+  },
+  "tests/pressure/A03_parentheses.mp": {
+    "status": "ok",
+    "output": "x = ((1 + 2) * 3)\nprint(str(x))"
+  },
+  "tests/pressure/A04_unary_minus.mp": {
+    "status": "ok",
+    "output": "x = (-5)\ny = (3 - (-2))\nz = (-x)\nprint(str(y))"
+  },
+  "tests/pressure/A05_int_division.mp": {
+    "status": "ok",
+    "output": "x = (7 // 2)\nprint(str(x))"
+  },
+  "tests/pressure/A06_num_division.mp": {
+    "status": "ok",
+    "output": "x = (7.0 / 2.0)\nprint(str(x))"
+  },
+  "tests/pressure/A07_modulo.mp": {
+    "status": "ok",
+    "output": "x = (17 % 5)\nprint(str(x))"
+  },
+  "tests/pressure/A08_unary_binds_tighter_than_mul.mp": {
+    "status": "ok",
+    "output": "x = ((-2) * 3)\nprint(str(x))"
+  },
+  "tests/pressure/A09_division_then_widen_decl.mp": {
+    "status": "ok",
+    "output": "x = float((7 // 2))\nprint(str(x))"
+  },
+  "tests/pressure/A10_conversion_on_parens.mp": {
+    "status": "ok",
+    "output": "s = str((1 + 2))\nprint(s)"
+  },
+  "tests/pressure/A11_conversion_binds_tighter_than_plus.mp": {
+    "status": "ok",
+    "output": "n = 4\nprint(((\"n=\" + str(n)) + \"!\"))"
+  },
+  "tests/pressure/A12_num_times_converted_int.mp": {
+    "status": "ok",
+    "output": "a = 2.5\nb = 4\nc = (a * float(b))\nprint(str(c))"
+  },
+  "tests/pressure/A13_mixed_assign_to_int_target.mp": {
+    "status": "ok",
+    "output": "a = 6\na = (a - (1 * 2))\nprint(str(a))"
+  },
+  "tests/pressure/A14_int_num_mul_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot apply '*' to num and int. Mapple does not convert numbers implicitly. Convert one side first, for example with .num or .int."
+  },
+  "tests/pressure/A15_int_num_sub_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Cannot apply '-' to int and num. Mapple does not convert numbers implicitly. Convert one side first, for example with .num or .int."
+  },
+  "tests/pressure/A16_str_minus_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '-' requires matching numeric types (int or num), got str and str."
+  },
+  "tests/pressure/A17_unary_minus_on_str_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '-' requires an int or num operand, got str."
+  },
+  "tests/pressure/A18_unclosed_paren.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.RPAREN, got TokenType.STMT_END at token ';'"
+  },
+  "tests/pressure/A19_empty_parens.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:14] RPAREN: ')'"
+  },
+  "tests/pressure/A20_assign_inside_parens.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.RPAREN, got TokenType.ASSIGN at token '='"
+  },
+  "tests/pressure/A21_comma_outside_call.mp": {
+    "status": "error",
+    "output": "Syntax Error: Expected TokenType.STMT_END, got TokenType.COMMA at token ','"
+  },
+  "tests/pressure/A22_input_two_args.mp": {
+    "status": "error",
+    "output": "Semantic Error: input() takes at most one argument (the prompt), got 2."
+  },
+  "tests/pressure/A23_input_undeclared_arg.mp": {
+    "status": "error",
+    "output": "Semantic Error: Variable 'prompt' used before declaration."
+  },
+  "tests/pressure/A24_trailing_comma_in_call.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:23] RPAREN: ')'"
+  },
+  "tests/pressure/A25_dangling_operator.mp": {
+    "status": "error",
+    "output": "Unexpected token in expression: [1:16] STMT_END: ';'"
+  },
+  "tests/pressure/A26_char_arithmetic_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '-' requires matching numeric types (int or num), got char and char."
+  },
+  "tests/pressure/A27_unary_minus_char_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '-' requires an int or num operand, got char."
+  },
+  "tests/pressure/A28_divide_str_error.mp": {
+    "status": "error",
+    "output": "Semantic Error: Operator '/' requires matching numeric types (int or num), got str and int."
+  },
+  "tests/pressure/A29_parenthesized_assignment_target_ok.mp": {
+    "status": "ok",
+    "output": "a = 1\na = 2"
   },
   "tests/pressure/E1_empty_file.mp": {
     "status": "ok",
@@ -148,20 +268,20 @@
     "output": "Lexer Error: Unexpected character '_' (line 1, column 9)."
   },
   "tests/pressure/L2_negative_number.mp": {
-    "status": "error",
-    "output": "Lexer Error: Unexpected character '-' (line 1, column 13)."
+    "status": "ok",
+    "output": "x = (-5)\nprint(x)"
   },
   "tests/pressure/L3_multiplication.mp": {
-    "status": "error",
-    "output": "Lexer Error: Unexpected character '*' (line 1, column 15)."
+    "status": "ok",
+    "output": "x = (3 * 4)\nprint(x)"
   },
   "tests/pressure/L4_minus_operator.mp": {
-    "status": "error",
-    "output": "Lexer Error: Unexpected character '-' (line 1, column 16)."
+    "status": "ok",
+    "output": "x = (10 - 3)\nprint(x)"
   },
   "tests/pressure/L5_modulo.mp": {
-    "status": "error",
-    "output": "Lexer Error: Unexpected character '%' (line 1, column 16)."
+    "status": "ok",
+    "output": "x = (10 % 3)\nprint(x)"
   },
   "tests/pressure/L6_unterminated_string.mp": {
     "status": "error",
@@ -188,8 +308,8 @@
     "output": "x = 5.0\nx = float(3)\nprint(str(x))"
   },
   "tests/pressure/N02a_num_plus_int_lit.mp": {
-    "status": "ok",
-    "output": "x = float(5)\ny = (x + 3)\nprint(y)"
+    "status": "error",
+    "output": "Semantic Error: Cannot apply '+' to num and int. Mapple does not convert numbers implicitly. Convert one side first, for example with .num or .int."
   },
   "tests/pressure/N02b_num_plus_num_lit.mp": {
     "status": "ok",
@@ -257,7 +377,7 @@
   },
   "tests/pressure/P7_deep_addition.mp": {
     "status": "ok",
-    "output": "x = (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + 1)))))))))))))))))))))))))))))))))))))))))))))))))\nprint(x)"
+    "output": "x = (((((((((((((((((((((((((((((((((((((((((((((((((1 + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1)\nprint(x)"
   },
   "tests/pressure/P8_print_no_parens.mp": {
     "status": "error",
@@ -305,7 +425,7 @@
   },
   "tests/pressure/S6_mixed_type_add.mp": {
     "status": "error",
-    "output": "Type Mismatch: Cannot assign num to int variable 'c'."
+    "output": "Semantic Error: Cannot apply '+' to int and num. Mapple does not convert numbers implicitly. Convert one side first, for example with .num or .int."
   },
   "tests/pressure/S7_uninit_var_use.mp": {
     "status": "error",
