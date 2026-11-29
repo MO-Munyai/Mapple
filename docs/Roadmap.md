@@ -1,69 +1,91 @@
 # Mapple (MPPL) Compiler Roadmap
 
-## Phase 1: Language Design (Completed ✅)
-- Syntax & Semantics: Established a hybrid Python/Java style (let keyword, strict types, ; terminators).
-- Grammar: Defined formal rules for variables, arithmetic, and UOM method calls.
-- Formal Spec: Created the foundation for the Mapple Identity.
+Current version: **v0.2.0**. The compiler pipeline is complete for a small subset of the language (see the README for exactly what works). This file tracks what has been built and what comes next.
 
-## Phase 2: Lexer / Tokenizer (Completed ✅)
-- Scanning: Successfully breaking source code into meaningful tokens.
-- Advanced Logic: Implemented "Greedy" scanning for :: and ;;.
-- Debugging: Added Line and Column tracking for precise error reporting.
+## Pipeline Status
 
-## Phase 3: Parser (Completed ✅)
-- Engine: Built a Recursive Descent parser.
-- Structure: Converts flat tokens into a hierarchical Abstract Syntax Tree (AST).
-- Features: Handles variable declarations, print calls, and method chaining.
+| Stage | File | Status |
+|---|---|---|
+| Lexer | `src/lexer.py` | Done for the current subset. Greedy `::` / `;;`, line and column tracking, dedicated errors for unterminated strings, bad chars and malformed numbers. |
+| Parser | `src/parser.py` | Done for declarations, assignment, print, `+`, calls and conversions. `func` / `class` are placeholders. |
+| Semantic analysis | `src/semantic_analyzer.py` | Done for the current subset. Declaration before use, initialization tracking, type matching, `int` to `num` widening, conversion table, callability. |
+| Code generation | `src/code_generator.py` | Done for the current subset. Transpiles to Python 3. |
+| CLI | `src/main.py`, `mppl`, `mppl.bat` | Done. `--version`, `--doctor`, `--show-python`, installers for Windows and macOS. |
 
-## Phase 4: Semantic Analysis (Completed ✅)
-- Symbol Table: Tracks variable names, types, initialization state, and existence.
-- Type Safety: Enforces strict rules (e.g., preventing str + int).
-- Validation: Ensures "Declaration Before Use", valid UOM method access, and callability checks.
-- Widening: `int → num` implicit widening is supported in declarations, assignments, and arithmetic.
+## Language Phases
 
-## Phase 5: Code Generation / Backend (Completed ✅)
-- Strategy: Transpilation to Python 3.
-- Translates Mapple AST nodes into equivalent Python code.
-- Implements UOM (Unit of Measure) by wrapping variables in Python type-casters (int(), str(), float(), bool()).
-- All scalar UOM methods (.int, .num, .str, .bool, .char) are implemented.
+| # | Phase | Status |
+|---|---|---|
+| 1 | Assignment | Complete |
+| 2 | Control flow (`if`, `else`, `while`, comparisons, `bool`) | Planned |
+| 3 | Arrays | Planned |
+| 4 | Functions | Planned |
+| 5 | Modules | Planned |
+| 6 | Classes | Planned |
 
-## Phase 5.1: Hardening & Bug Fixes (Active 🔧)
-- Round 1 (Complete): Fixed 7 bugs covering parser arithmetic/assignment interaction (BUG-01),
-  scalar callability (BUG-03), uninitialized variable detection (BUG-04), UOM lookup direction (BUG-07),
-  .bool codegen (BUG-08), mandatory semicolons (BUG-15), and int→num widening (BUG-16).
-- Round 2 (In Progress): Fixing interaction and regression issues discovered after Round 1.
-  Char literals now parseable (NEW-06). Widening now applies in binary arithmetic (NEW-02).
-  Remaining: input() arg validation (NEW-03), print() error quality (NEW-04),
-  error priority (NEW-05), num storage precision (NEW-01).
+The README has the detailed scope and completion criteria for each phase.
 
-## Phase 6: Runtime & Standard Library
-- v0.1: Leverages Python's built-in print() and input().
-- v0.2 Plan: Add file I/O and more advanced string manipulation methods.
+## What Works Today (v0.2.0)
 
-## Phase 7: CLI / Build & Run (Completed ✅)
-- Command: Created the mppl (Windows .bat) and mppl (Unix shell) tools.
-- Workflow: One-shot command that Lexes, Parses, Analyzes, Generates, and Instantly Executes the code.
-- Integration: Added to System PATH for global access.
-- Flags: --version, --doctor, --show-python implemented.
+- `let <int|num|str> name = expr;` and `let <type> name;`
+- Reassignment, with declaration-before-use and type checking
+- `print(expr);`
+- `input()` / `input("prompt")`
+- Conversions: `.int`, `.num`, `.str`, `.bool` (from `str`), `.char` (from `str`, emitted unchanged)
+- `+` on matching `str`, `int`, `num`, and mixed `int` / `num` (widens to `num`)
+- Literals: `int`, `num`, `str`, `char` (print only)
+- `//` comments
+
+## Hardening Backlog (Phase 5.1)
+
+Round 1 is complete. It fixed the parser arithmetic and assignment interaction (BUG-01), scalar callability (BUG-03), uninitialized variable detection (BUG-04), conversion lookup direction (BUG-07), `.bool` codegen (BUG-08), mandatory semicolons (BUG-15) and `int` to `num` widening (BUG-16).
+
+Round 2 has fixed char literal parsing (NEW-06) and widening inside arithmetic (NEW-02). Still open:
+
+| ID | Area | Problem |
+|---|---|---|
+| NEW-01 | Codegen | `let num x = 5;` stores a Python int, so `x.str` gives `"5"` instead of `"5.0"`. |
+| NEW-03 | Semantic | `input(n)` with a non-string argument passes semantic analysis. |
+| NEW-04 | Parser | `print();` gives a cryptic "unexpected token" error. |
+| NEW-05 | Semantic | An uninitialized variable used as a callee reports the uninitialized error before the "not callable" error. |
+
+## Known Gaps Worth Fixing Early
+
+These are not part of the numbered bug list but affect day-to-day use:
+
+- `func` and `class` compile to nothing without any error. They should fail loudly until implemented.
+- `-`, `*`, `%` are not lexed, and `/` and `++` are lexed but not parsed. The semantic rules for the arithmetic operators already exist.
+- `,` is not lexed, so calls cannot take more than one argument.
+- `+` is right-associative and there is no precedence or parenthesized grouping. This needs to be fixed before `-` is added, or `10 - 3 - 2` will evaluate wrongly.
+- Parser errors carry no line or column.
+- `--doctor` crashes on Windows consoles that use `cp1252` because of the emoji in its output.
+- There is no automated test runner. The suites in `tests/errors/` and `tests/pressure/` are checked by hand.
+- `install.bat` writes the full expanded PATH back with `setx`, which can duplicate entries or truncate at 1024 characters.
 
 ## Upcoming Language Features
 
-### Arithmetic Operators
-- `-`, `*`, `%` are defined as token types but not yet emitted by the lexer.
-- Semantic and code generation handlers are already written and ready.
-- Plan: Add lexer support for these operators, extend the parser with proper precedence,
-  and enable the `++` operator (currently lexed but not parsed).
+### Arithmetic
 
-### Functions (`func`)
-- Parsing stub exists; function bodies are parsed but discarded as placeholder strings.
-- Plan: Add real FuncDeclNode, scoped symbol table, parameter type checking, return type validation,
-  and Python `def` code generation.
-
-### Classes (`class`)
-- Parsing stub exists; class bodies are discarded as placeholder strings.
-- Plan: Full class model with fields, methods, constructors, and Python class output.
-  Depends on functions being implemented first.
+- Lex `-`, `*`, `%`; parse `/` and `++`.
+- Replace the single right-recursive `+` rule with precedence levels and left associativity.
+- Add parenthesized expressions.
 
 ### Control Flow
-- No if/else/while/for implemented yet.
-- Plan: Phase 2 of language implementation after arithmetic and functions are stable.
+
+- `if` / `else` / `while` with the block syntax from the spec (`if (cond): ... ;`).
+- Comparison and logical operators.
+- `true` / `false` literals and a declarable `bool`.
+
+### Functions
+
+- Real `FuncDeclNode`, parameters with types, `return`, scoped symbol tables.
+- Argument count and type checking, Python `def` output.
+
+### Classes
+
+- Fields, methods, constructors, Python class output. Depends on functions.
+
+### Runtime and Standard Library
+
+- v0.1 / v0.2 rely on Python's `print()` and `input()`.
+- Later: file I/O and more string methods.

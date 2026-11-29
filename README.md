@@ -56,7 +56,7 @@ Mapple/
   mppl.bat
   mppl
   setup_mac.sh
-  code_examples/
+  examples/
     hello_world.mp
     hello_mapple.mp
     test_file.mp
@@ -67,24 +67,15 @@ Mapple/
     assignment_multiple.mp
     assignment_uom_rhs.mp
     assignment_uninit.mp
-    assignment_type_error.mp
-    assignment_type_error_num_to_int.mp
-    assignment_type_error_int_to_str.mp
-    assignment_undeclared.mp
-    assignment_chain_error.mp
-    assignment_invalid_target.mp
-    lexer_error_unterminated_string.mp
-    lexer_error_bad_number.mp
-    lexer_error_unknown_char.mp
-    parser_error_bad_type.mp
-  Documentation/
-    Input Method.txt
-    MPPL Spec Doc.docx
+  tests/
+    errors/        programs that are expected to fail (lexer, parser, semantic errors)
+    pressure/      pressure-test suite (E, G, L, N, P, R, S, T series)
+  docs/
+    MPPL_Spec.docx
     Roadmap.md
-    notes_and_bugs_and updates_and_stuff.md
-    struc.txt
-    test.mp
-    test_file_mp.txt
+    SPEC_STATUS.md
+    TODO.md
+    archive/       early syntax sketches kept for reference
   src/
     ast_nodes.py
     code_generator.py
@@ -104,8 +95,10 @@ Important paths:
 - [`src/ast_nodes.py`](src/ast_nodes.py) defines concrete AST node classes.
 - [`src/semantic_analyzer.py`](src/semantic_analyzer.py) performs declaration and type checks.
 - [`src/code_generator.py`](src/code_generator.py) emits Python code.
-- [`code_examples/`](code_examples) contains runnable sample `.mp` programs.
-- [`Documentation/Roadmap.md`](Documentation/Roadmap.md) contains the historical phase roadmap.
+- [`examples/`](examples) contains runnable sample `.mp` programs.
+- [`tests/`](tests) contains error-case programs (`tests/errors/`) and the pressure-test suite (`tests/pressure/`).
+- [`docs/Roadmap.md`](docs/Roadmap.md) tracks pipeline status, open bugs and upcoming features.
+- [`docs/SPEC_STATUS.md`](docs/SPEC_STATUS.md) lists where the compiler differs from the design spec.
 
 ## How To Run
 
@@ -114,13 +107,13 @@ Important paths:
 From the project directory:
 
 ```powershell
-python src\main.py code_examples\hello_world.mp
+python src\main.py examples\hello_world.mp
 ```
 
 On macOS or Linux:
 
 ```bash
-python3 src/main.py code_examples/hello_world.mp
+python3 src/main.py examples/hello_world.mp
 ```
 
 When run normally, the compiler:
@@ -136,13 +129,13 @@ When run normally, the compiler:
 For example:
 
 ```powershell
-python src\main.py code_examples\hello_world.mp
+python src\main.py examples\hello_world.mp
 ```
 
 Creates:
 
 ```text
-code_examples\hello_world_output.py
+examples\hello_world_output.py
 ```
 
 Then executes it.
@@ -152,7 +145,7 @@ Then executes it.
 Use `--show-python` when you want to inspect the generated Python:
 
 ```powershell
-python src\main.py code_examples\hello_mapple.mp --show-python
+python src\main.py examples\hello_mapple.mp --show-python
 ```
 
 Example generated output:
@@ -177,7 +170,7 @@ python "%~dp0src\main.py" %*
 After the project directory is on your PATH, run:
 
 ```powershell
-mppl code_examples\hello_world.mp
+mppl examples\hello_world.mp
 mppl --version
 mppl --doctor
 ```
@@ -217,7 +210,7 @@ chmod +x ./mppl
 Then run:
 
 ```bash
-./mppl code_examples/hello_world.mp
+./mppl examples/hello_world.mp
 ```
 
 ### macOS Setup Script
@@ -251,7 +244,7 @@ Compiles and runs a Mapple source file.
 Example:
 
 ```powershell
-mppl code_examples\test_file.mp
+mppl examples\test_file.mp
 ```
 
 Output behavior:
@@ -340,6 +333,28 @@ print(age);  // Semantic Error: Variable 'age' is declared but has no value.
 
 The first successful assignment marks the variable as initialized and allows it to be read.
 
+A declaration must name a type. `let x = 5;` is a syntax error, and so is `let char c = 'a';` because `char` is not a declaration type (see below).
+
+### Assignment
+
+Declared variables can be reassigned with `<name> = <expression>;`:
+
+```mapple
+let int age = 20;
+age = 25;
+age = age + 1;
+```
+
+Rules:
+
+- The target must be a plain variable name that was declared earlier.
+- The right-hand side must match the variable's type. The only implicit exception is `int` into `num` (widening). Everything else needs an explicit conversion such as `.int`.
+- Chained assignment (`a = b = 5`) is a syntax error.
+- Assigning to a literal, a member access, or any other expression (`5 = 20;`, `x.str = "a";`) is a syntax error.
+- The first assignment to a variable declared without a value marks it as initialized.
+
+Generated Python is a plain assignment: `age = 25`.
+
 ### Primitive Types
 
 The current implementation recognizes these type keywords:
@@ -348,12 +363,12 @@ The current implementation recognizes these type keywords:
 - `num`
 - `str`
 
-The token and semantic layers also contain partial references to:
+`int` is a whole number and `num` is a decimal number.
 
-- `char`
-- `bool`
+The semantic layer also knows two more types that you cannot declare variables of:
 
-`char` is not accepted as a declaration type keyword, but `char` literals (`'x'`) are fully supported as expressions — they lex, parse, and pass semantic analysis as type `char`. `bool` appears in UOM conversion rules (`.bool` is a valid conversion) but has no literal syntax, declaration keyword, or standalone type support.
+- `char`: single-quoted literals (`'x'`) have type `char`. A `char` can be printed, but it cannot be assigned to a `str` variable or added to a `str`. `str.char` is a valid conversion, though the generator currently emits the value unchanged.
+- `bool`: there is no `bool` keyword, no `true`/`false` literals, and no declaration type. The only way to get a `bool` is the `.bool` conversion on a `str`, which can then be printed or converted with `.str`.
 
 ### Literals
 
@@ -372,9 +387,12 @@ Important details:
 - Decimal literals become `NUM_LIT`.
 - Double-quoted strings become `STR_LIT`.
 - Single-quoted characters become `CHAR_LIT`.
-- Escape sequences are not implemented for strings or chars.
-- Unterminated strings and chars are not reported with dedicated errors.
-- Numeric scanning allows repeated dots, so malformed input like `1.2.3` can tokenize as a numeric literal and fail later or generate invalid Python.
+- Mapple has no escape-sequence handling of its own. The text between the quotes is copied into the generated Python literal unchanged, so Python's escapes (such as `\n`) happen to work. A `"` cannot appear inside a string.
+- A string with no closing `"` raises a lexer error with the starting line.
+- A char literal must hold exactly one character, otherwise the lexer raises an error.
+- A number with more than one decimal point (`1.2.3`) raises a lexer error.
+- There are no negative literals, because `-` is not lexed.
+- Integers have no size limit, because they become Python ints.
 
 ### Print
 
@@ -390,7 +408,7 @@ Generated Python:
 print("Hello World")
 ```
 
-`print` can receive any expression that passes semantic analysis.
+`print` takes exactly one expression in parentheses and requires the trailing `;`. `print();` and `print "x";` are syntax errors. It accepts any expression that passes semantic analysis.
 
 ### Input
 
@@ -413,6 +431,8 @@ weight = float(input("Enter your weight: "))
 Current behavior:
 
 - `input(...)` semantically returns `str`.
+- `input` takes zero or one argument. Calls with more cannot be written, because `,` is not part of the lexer yet.
+- The argument is not type-checked. `input(5)` compiles and Python accepts it as the prompt (NEW-03).
 - Conversions are expressed through member access such as `.int`, `.num`, and `.str`.
 - Invalid user input is handled by Python at runtime, not by Mapple. For example, entering `abc` for `.int` raises Python's `ValueError`.
 
@@ -439,8 +459,23 @@ Current generated mappings:
 - `.int` -> `int(...)`
 - `.num` -> `float(...)`
 - `.str` -> `str(...)`
+- `.bool` -> `bool(...)`
+- `.char` -> the value unchanged (no Python wrapper is emitted)
 
-The semantic analyzer is designed to reject unsupported conversions before code generation.
+Allowed conversions, from the table in the semantic analyzer:
+
+| From | `.int` | `.num` | `.str` | `.char` | `.bool` |
+|---|---|---|---|---|---|
+| `int` | self | yes | yes | no | no |
+| `num` | yes | self | yes | no | no |
+| `str` | yes | yes | self | yes | yes |
+| `bool` | no | no | yes | no | self |
+
+"self" means converting a type to itself, which is always allowed and emits nothing. `char` has no conversions to other types. Anything not in the table is rejected at semantic analysis with `Type <T> has no method .<name>`.
+
+Conversions can be chained (`s.bool.str`) and can be applied to any expression that has a type, including `input(...)`.
+
+A conversion that the compiler allows can still fail when the program runs. `"abc".int` compiles, and Python raises `ValueError` at runtime.
 
 ### String Concatenation And Addition
 
@@ -460,6 +495,8 @@ Supported semantic combinations:
 - `num + num` returns `num`
 - `int + num` or `num + int` returns `num` (implicit widening — `int` promotes to `num`)
 
+`+` is parsed right-associatively and has no grouping: `1 + 2 + 3` becomes `(1 + (2 + 3))`, and parenthesized sub-expressions such as `(1 + 2)` are not part of the grammar yet.
+
 Other mixed-type combinations are rejected. For example:
 
 ```mapple
@@ -472,6 +509,18 @@ This fails because `str + int` is not allowed. Use:
 ```mapple
 print("Age: " + age.str);
 ```
+
+### int / num Widening
+
+`int` values convert to `num` implicitly in three places:
+
+- declarations: `let num w = 5;`
+- assignments: `w = count;`
+- arithmetic: `int + num` and `num + int` give `num`
+
+Widening is only checked, not converted. The generator emits the value as written, so `let num w = 5;` produces Python `w = 5` and `print(w)` shows `5`, not `5.0`. Use `.num` (`float(...)`) if you need an actual float. This is tracked as NEW-01.
+
+No other implicit conversions exist. `num` into `int` is always an error.
 
 ### Declaration Before Use
 
@@ -571,7 +620,7 @@ Implemented in [`src/tokens.py`](src/tokens.py).
 - parentheses
 - EOF
 
-The token set is larger than the currently supported parser and lexer behavior. For example, `MINUS`, `MUL`, and `MOD` exist in `TokenType`, but the lexer does not currently emit them.
+The token set is larger than the currently supported parser and lexer behavior. `MINUS`, `MUL`, and `MOD` exist in `TokenType` but the lexer never emits them, and `,` has no token at all. `/` (`DIV`) and `++` (`PLUS_PLUS`) are emitted by the lexer, but the parser has no rule for either, so using them is a syntax error.
 
 ### 4. Parsing
 
@@ -626,7 +675,7 @@ Semantic analysis walks the AST before code generation and enforces the current 
 - variable names cannot be redeclared in the same symbol table
 - initializer expression type must match declared variable type (`int → num` widening is the only implicit exception)
 - `+` works on matching `str`, `int`, or `num` operands; `int + num` / `num + int` is also valid via widening
-- numeric operators (`-`, `*`, `%`) require matching numeric types or a valid widening
+- rules for `-`, `*`, `/` and `%` exist (matching numeric types or a valid widening) but cannot be reached yet, because the lexer and parser never produce those operators
 - member conversion must be valid according to the UOM conversion table
 - scalar types (`int`, `num`, `str`, `char`, `bool`) cannot be called as functions
 - `input(...)` returns `str`
@@ -686,7 +735,7 @@ This means Mapple programs run with the same Python interpreter used to launch t
 
 ### Hello World
 
-[`code_examples/hello_world.mp`](code_examples/hello_world.mp):
+[`examples/hello_world.mp`](examples/hello_world.mp):
 
 ```mapple
 print("Hello World");
@@ -694,7 +743,7 @@ print("Hello World");
 
 ### Version Example
 
-[`code_examples/hello_mapple.mp`](code_examples/hello_mapple.mp):
+[`examples/hello_mapple.mp`](examples/hello_mapple.mp):
 
 ```mapple
 let str name = "Mapple";
@@ -705,7 +754,7 @@ print("Current " + name.str + " version is " + version.str);
 
 ### Input And Conversion Example
 
-[`code_examples/test_file.mp`](code_examples/test_file.mp):
+[`examples/test_file.mp`](examples/test_file.mp):
 
 ```mapple
 let str name = input("Enter your name: ").str;
@@ -792,7 +841,9 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - `func` is tokenized and partially parsed.
 - Function parameters are not implemented.
 - Function calls are only meaningfully implemented for built-in `input`.
-- `return` is tokenized but not parsed or generated.
+- A user-defined function is never registered, so calling it (`f();`) fails with "used before declaration".
+- A `func` definition compiles without error and produces no output at all, and its body is not semantically checked.
+- `return` is tokenized but not parsed or generated (`return 5;` is a syntax error).
 - Parsed functions are placeholder strings, not real AST nodes.
 - Function bodies are not emitted as Python functions.
 - There is no function scope.
@@ -803,23 +854,26 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - Class blocks are partially parsed.
 - Parsed classes are placeholder strings, not real AST nodes.
 - Class bodies are not semantically modeled.
-- Class definitions are not emitted as Python classes.
+- Class definitions are not emitted as Python classes. A `class` block compiles without error and produces no output, and its body is not semantically checked.
 - There is no object construction, field access, method dispatch, inheritance, or visibility model.
 
 ### Arithmetic
 
 - `+` is lexed, parsed, semantically checked, and generated.
-- `-`, `*`, and `%` exist as token types but are not emitted by the lexer.
-- `/` is emitted by the lexer and has semantic rules, but the parser does not currently parse it as a binary operator.
+- `-`, `*`, and `%` exist as token types but are not emitted by the lexer, so `10 - 3` is a lexer error.
+- `/` is emitted by the lexer and has semantic rules, but the parser does not parse it, so `10 / 2` is a syntax error.
+- `++` is emitted by the lexer but not parsed.
 - Operator precedence is not implemented. `+` parsing is recursive and right-associative.
 - Parenthesized expressions are not implemented except for function and print call syntax.
+- The `,` character is not lexed, so there is no way to write more than one argument.
 
 ### Type System
 
 - The current type system is intentionally simple and global.
 - Only `int`, `num`, and `str` are usable declaration types.
-- `char` literals are fully usable in expressions but `char` is not a valid declaration type keyword.
-- `bool` appears in conversion tables but is not otherwise implemented.
+- `char` literals can be used in expressions such as `print('x');`, but `char` is not a valid declaration type keyword, and a `char` cannot be assigned to a `str` variable or added to a `str`.
+- `bool` exists only as the result of `.bool`. There are no `true`/`false` literals and no `bool` declarations.
+- `int` to `num` widening is implemented, but the generated Python keeps the int (NEW-01).
 - There is no inference.
 - There are no nullable rules.
 - There are no generics.
@@ -828,19 +882,17 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 
 ### Conversion Model
 
-- `.int`, `.num`, and `.str` generate Python casts.
-- Invalid casts fail at Python runtime rather than through Mapple-specific runtime errors.
-- Invalid casts are caught at semantic analysis and produce a clear error before code generation.
+- `.int`, `.num`, `.str` and `.bool` generate Python casts. `.char` generates nothing.
+- Conversions that are not in the allowed table are caught at semantic analysis with a clear error before code generation.
+- Allowed conversions that fail on the actual value (for example `"abc".int`) fail at Python runtime with Python's own error, not a Mapple-specific one.
 
 ### Lexer And Parser Robustness
 
-- Strings do not support escape sequences.
-- Unterminated strings do not raise a dedicated lexer error.
-- Unterminated chars do not raise a dedicated lexer error.
-- Unknown characters are silently ignored if no branch handles them.
-- The lexer only starts identifiers with alphabetic characters, not underscores.
-- The lexer allows underscores after the first identifier character.
-- Numeric scanning accepts any number of dots.
+- Strings have no Mapple-level escape handling. The raw text is copied into the Python output, so Python escapes apply, and a `"` cannot be written inside a string.
+- Unknown characters (`@`, `#`, `!`, `,`, `-`, `*`, a leading `_`, and so on) raise a lexer error with line and column.
+- Identifiers must start with a letter. Underscores are allowed after the first character.
+- Lexer errors for unterminated strings, bad char literals and malformed numbers report a line number but not a column. Token columns for string literals are inaccurate.
+- Most parser errors name the token type and value but give no line or column.
 - Error recovery is not implemented. The compiler stops at the first raised exception.
 - Several parser docstrings contain stale citation markers.
 
@@ -864,7 +916,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 ### Testing
 
 - There is no automated test runner. Validation is manual through sample `.mp` files and `--show-python`.
-- The `code_examples/` directory contains 20 `.mp` files covering happy paths and error cases for assignment, type errors, lexer errors, and parser errors.
+- `examples/` holds 10 happy-path programs. `tests/errors/` holds 10 programs that must fail (type errors, lexer errors, parser errors). `tests/pressure/` holds the pressure suite.
 - There are no unit tests for lexer, parser, semantic analyzer, code generator, or CLI in isolation.
 - There is no CI configuration.
 
@@ -874,42 +926,42 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 
 ```powershell
 python src\main.py --version
-python src\main.py code_examples\hello_world.mp --show-python
-python src\main.py code_examples\hello_mapple.mp --show-python
-python src\main.py code_examples\assignment_basic.mp --show-python
-python src\main.py code_examples\assignment_expr_rhs.mp --show-python
-python src\main.py code_examples\assignment_str_reassign.mp --show-python
-python src\main.py code_examples\assignment_num_reassign.mp --show-python
-python src\main.py code_examples\assignment_multiple.mp --show-python
-python src\main.py code_examples\assignment_uom_rhs.mp --show-python
-python src\main.py code_examples\assignment_uninit.mp --show-python
+python src\main.py examples\hello_world.mp --show-python
+python src\main.py examples\hello_mapple.mp --show-python
+python src\main.py examples\assignment_basic.mp --show-python
+python src\main.py examples\assignment_expr_rhs.mp --show-python
+python src\main.py examples\assignment_str_reassign.mp --show-python
+python src\main.py examples\assignment_num_reassign.mp --show-python
+python src\main.py examples\assignment_multiple.mp --show-python
+python src\main.py examples\assignment_uom_rhs.mp --show-python
+python src\main.py examples\assignment_uninit.mp --show-python
 ```
 
 ### Error tests (should all produce a COMPILER ERROR)
 
 ```powershell
-python src\main.py code_examples\assignment_type_error.mp
-python src\main.py code_examples\assignment_type_error_num_to_int.mp
-python src\main.py code_examples\assignment_type_error_int_to_str.mp
-python src\main.py code_examples\assignment_undeclared.mp
-python src\main.py code_examples\assignment_chain_error.mp
-python src\main.py code_examples\assignment_invalid_target.mp
-python src\main.py code_examples\parser_error_bad_type.mp
-python src\main.py code_examples\lexer_error_unterminated_string.mp
-python src\main.py code_examples\lexer_error_bad_number.mp
-python src\main.py code_examples\lexer_error_unknown_char.mp
+python src\main.py tests\errors\assignment_type_error.mp
+python src\main.py tests\errors\assignment_type_error_num_to_int.mp
+python src\main.py tests\errors\assignment_type_error_int_to_str.mp
+python src\main.py tests\errors\assignment_undeclared.mp
+python src\main.py tests\errors\assignment_chain_error.mp
+python src\main.py tests\errors\assignment_invalid_target.mp
+python src\main.py tests\errors\parser_error_bad_type.mp
+python src\main.py tests\errors\lexer_error_unterminated_string.mp
+python src\main.py tests\errors\lexer_error_bad_number.mp
+python src\main.py tests\errors\lexer_error_unknown_char.mp
 ```
 
 Running without `--show-python` writes generated files:
 
 ```powershell
-python src\main.py code_examples\hello_world.mp
+python src\main.py examples\hello_world.mp
 ```
 
 This creates or overwrites:
 
 ```text
-code_examples\hello_world_output.py
+examples\hello_world_output.py
 ```
 
 ## Development Phases
@@ -940,18 +992,18 @@ Implemented:
 
 | File | What it tests | Expected output |
 |---|---|---|
-| [`assignment_basic.mp`](code_examples/assignment_basic.mp) | Reassign an int variable to a literal | `25` |
-| [`assignment_expr_rhs.mp`](code_examples/assignment_expr_rhs.mp) | RHS uses the variable in an expression | `21` |
-| [`assignment_str_reassign.mp`](code_examples/assignment_str_reassign.mp) | Reassign a str variable | `world` |
-| [`assignment_num_reassign.mp`](code_examples/assignment_num_reassign.mp) | Reassign a num variable | `9.81` |
-| [`assignment_multiple.mp`](code_examples/assignment_multiple.mp) | Multiple variables each reassigned | `10` then `hello` |
-| [`assignment_uom_rhs.mp`](code_examples/assignment_uom_rhs.mp) | UOM type conversion result on RHS | `20` |
-| [`assignment_uninit.mp`](code_examples/assignment_uninit.mp) | Assign to a variable declared without initializer | `99` |
+| [`assignment_basic.mp`](examples/assignment_basic.mp) | Reassign an int variable to a literal | `25` |
+| [`assignment_expr_rhs.mp`](examples/assignment_expr_rhs.mp) | RHS uses the variable in an expression | `21` |
+| [`assignment_str_reassign.mp`](examples/assignment_str_reassign.mp) | Reassign a str variable | `world` |
+| [`assignment_num_reassign.mp`](examples/assignment_num_reassign.mp) | Reassign a num variable | `9.81` |
+| [`assignment_multiple.mp`](examples/assignment_multiple.mp) | Multiple variables each reassigned | `10` then `hello` |
+| [`assignment_uom_rhs.mp`](examples/assignment_uom_rhs.mp) | UOM type conversion result on RHS | `20` |
+| [`assignment_uninit.mp`](examples/assignment_uninit.mp) | Assign to a variable declared without initializer | `99` |
 
 Run a happy-path example:
 
 ```powershell
-python src\main.py code_examples\assignment_basic.mp --show-python
+python src\main.py examples\assignment_basic.mp --show-python
 ```
 
 Expected generated Python:
@@ -970,26 +1022,26 @@ Each of these must produce a compiler error — not silently compile or produce 
 
 | File | What it tests | Expected error |
 |---|---|---|
-| [`assignment_type_error.mp`](code_examples/assignment_type_error.mp) | Assign str to int variable | Type Mismatch |
-| [`assignment_type_error_num_to_int.mp`](code_examples/assignment_type_error_num_to_int.mp) | Assign num literal to int variable | Type Mismatch |
-| [`assignment_type_error_int_to_str.mp`](code_examples/assignment_type_error_int_to_str.mp) | Assign int literal to str variable | Type Mismatch |
-| [`assignment_undeclared.mp`](code_examples/assignment_undeclared.mp) | Assign to a name that was never declared | Semantic Error |
+| [`assignment_type_error.mp`](tests/errors/assignment_type_error.mp) | Assign str to int variable | Type Mismatch |
+| [`assignment_type_error_num_to_int.mp`](tests/errors/assignment_type_error_num_to_int.mp) | Assign num literal to int variable | Type Mismatch |
+| [`assignment_type_error_int_to_str.mp`](tests/errors/assignment_type_error_int_to_str.mp) | Assign int literal to str variable | Type Mismatch |
+| [`assignment_undeclared.mp`](tests/errors/assignment_undeclared.mp) | Assign to a name that was never declared | Semantic Error |
 
 **Syntax errors (parser)**
 
 | File | What it tests | Expected error |
 |---|---|---|
-| [`assignment_chain_error.mp`](code_examples/assignment_chain_error.mp) | Chained assignment `a = b = 5` | Syntax Error |
-| [`assignment_invalid_target.mp`](code_examples/assignment_invalid_target.mp) | Literal on left-hand side `5 = 20` | Syntax Error |
-| [`parser_error_bad_type.mp`](code_examples/parser_error_bad_type.mp) | Invalid type keyword `let foo x = 5` | Syntax Error |
+| [`assignment_chain_error.mp`](tests/errors/assignment_chain_error.mp) | Chained assignment `a = b = 5` | Syntax Error |
+| [`assignment_invalid_target.mp`](tests/errors/assignment_invalid_target.mp) | Literal on left-hand side `5 = 20` | Syntax Error |
+| [`parser_error_bad_type.mp`](tests/errors/parser_error_bad_type.mp) | Invalid type keyword `let foo x = 5` | Syntax Error |
 
 **Lexer errors**
 
 | File | What it tests | Expected error |
 |---|---|---|
-| [`lexer_error_unterminated_string.mp`](code_examples/lexer_error_unterminated_string.mp) | String missing closing `"` | Lexer Error |
-| [`lexer_error_bad_number.mp`](code_examples/lexer_error_bad_number.mp) | Number with two decimal points `1.2.3` | Lexer Error |
-| [`lexer_error_unknown_char.mp`](code_examples/lexer_error_unknown_char.mp) | Unrecognized character `@` | Lexer Error |
+| [`lexer_error_unterminated_string.mp`](tests/errors/lexer_error_unterminated_string.mp) | String missing closing `"` | Lexer Error |
+| [`lexer_error_bad_number.mp`](tests/errors/lexer_error_bad_number.mp) | Number with two decimal points `1.2.3` | Lexer Error |
+| [`lexer_error_unknown_char.mp`](tests/errors/lexer_error_unknown_char.mp) | Unrecognized character `@` | Lexer Error |
 
 #### Stricter Validation
 
@@ -1176,13 +1228,13 @@ These items support the six focused phases and should be handled when they becom
 
 Mapple v0.2.0 is best understood as a working educational compiler prototype for a small strict subset:
 
-- variable declarations
-- string, integer, and decimal literals
+- variable declarations and reassignment
+- string, integer, decimal and char literals
 - print
 - input
-- explicit conversion
+- explicit conversion (`.int`, `.num`, `.str`, `.bool`) and implicit `int` to `num` widening
 - simple `+` expressions
-- declaration-before-use checking
+- declaration-before-use and initialization checking
 - basic Python transpilation and execution
 
 It is not yet a complete general-purpose language. The compiler pipeline is in place, which gives the project a solid base for incremental language work, but many syntax forms exposed by the token set and documentation still need real AST, semantic, and code generation support.
