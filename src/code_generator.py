@@ -33,10 +33,14 @@ class CodeGenerator:
     def visit_VarDeclNode(self, node):
         # Mapple: let int x = 5; -> Python: x = 5
         val = self.visit(node.initializer) if node.initializer else "None"
+        if node.widen:
+            val = f"float({val})"
         return f"{node.name} = {val}"
 
     def visit_AssignmentNode(self, node):
         value = self.visit(node.value)
+        if node.widen:
+            value = f"float({value})"
         return f"{node.name} = {value}"
 
     def visit_LiteralNode(self, node):

@@ -8,7 +8,7 @@ from semantic_analyzer import SemanticAnalyzer
 from code_generator import CodeGenerator
 import process_control
 
-VERSION = "0.2.0"
+VERSION = "0.1.8"
 
 USAGE = """Usage:
   mppl run <file>.mp [--show-python]   compile and run a program
@@ -139,6 +139,10 @@ def cmd_control(command, file_path):
 
 def run_compiler():
     args = sys.argv[1:]
+
+    # Piped or legacy consoles (e.g. cp1252) cannot encode the emoji in --doctor.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if "--version" in args:
         print(f"Mapple Compiler v{VERSION}")

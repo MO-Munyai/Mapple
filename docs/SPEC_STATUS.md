@@ -1,4 +1,4 @@
-# Spec vs. Implementation (v0.2.0)
+# Spec vs. Implementation (v0.1.8)
 
 `MPPL_Spec.docx` is the design document (v0.1 identity spec plus the v0.4 formal spec and compiler-theory notes). It describes the language the project is aiming for. This file lists where the compiler currently differs, so the two can be read together. The `.docx` itself has not been edited.
 
@@ -24,8 +24,8 @@
 | Grouping | Parentheses in expressions | Not parsed (only call and print parentheses) |
 | Precedence | Layered grammar (Term / Factor) | None. `+` is right-recursive |
 | Comments | `/* ... */` block comments | Not implemented |
-| Functions | `func name([let type param]):` ... `;`, inside classes or global | Parsed and discarded. Nothing is generated or checked |
-| Classes | `class Name:: ... ;;` | Parsed and discarded. Nothing is generated or checked |
+| Functions | `func name([let type param]):` ... `;`, inside classes or global | Parsed, then rejected with a `Not Implemented` error |
+| Classes | `class Name:: ... ;;` | Parsed, then rejected with a `Not Implemented` error |
 | `return` | Part of the keyword list | Tokenized only |
 | Control flow | `if`, `else`, `while` (v0.2 preview) | Not implemented |
 | Conversions on input | Built-in error handling for wrong input types | None. Python raises `ValueError` at runtime |

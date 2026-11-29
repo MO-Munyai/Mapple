@@ -40,6 +40,7 @@ class VarDeclNode(ASTNode):
         self.var_type = var_type     # e.g., 'int'
         self.name = name             # e.g., 'age'
         self.initializer = initializer # The expression after the '='
+        self.widen = False           # Set by the semantic analyzer when an int value is stored in a num
 
     def __repr__(self):
         return f"VarDecl({self.var_type} {self.name} = {self.initializer})"
@@ -49,6 +50,7 @@ class AssignmentNode(ASTNode):
     def __init__(self, name, value):
         self.name = name
         self.value = value
+        self.widen = False           # Set by the semantic analyzer when an int value is stored in a num
 
     def __repr__(self):
         return f"AssignmentNode({self.name}, {self.value!r})"

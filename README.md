@@ -1,4 +1,4 @@
-# Mapple (MPPL) v0.2.0
+# Mapple (MPPL) v0.1.8
 
 Mapple is a small, beginner-oriented compiled language that currently transpiles `.mp` source files into Python and then executes the generated Python with the same interpreter that launched the compiler.
 
@@ -8,12 +8,12 @@ This repository is an early compiler implementation, not a production language r
 
 ## Current Version
 
-The active compiler version is `0.2.0`.
+The active compiler version is `0.1.8`.
 
 The version is defined in [`src/main.py`](src/main.py):
 
 ```python
-VERSION = "0.2.0"
+VERSION = "0.1.8"
 ```
 
 You can verify it with:
@@ -31,7 +31,7 @@ mppl --version
 Expected output:
 
 ```text
-Mapple Compiler v0.2.0
+Mapple Compiler v0.1.8
 ```
 
 ## Requirements
@@ -69,6 +69,8 @@ Mapple/
     assignment_uom_rhs.mp
     assignment_uninit.mp
   tests/
+    run_tests.py   compile-and-compare test runner
+    expected.json  recorded result for every test program
     errors/        programs that are expected to fail (lexer, parser, semantic errors)
     pressure/      pressure-test suite (E, G, L, N, P, R, S, T series)
   docs/
@@ -148,7 +150,7 @@ Example generated output:
 
 ```python
 name = "Mapple"
-version = "v0.2.0"
+version = "v0.1.8"
 print(("Current " + (str(name) + (" version is " + str(version)))))
 ```
 
@@ -289,7 +291,7 @@ Prints diagnostic information:
 - Compiler directory.
 - Platform string.
 
-Known issue: on some Windows terminals using legacy encodings such as `cp1252`, `--doctor` can crash while printing emoji characters with a `UnicodeEncodeError`. Setting UTF-8 output or removing emoji from the CLI strings would fix this.
+The compiler switches stdout to UTF-8 on startup, so the emoji in the output do not crash terminals or pipes that use a legacy encoding such as `cp1252`.
 
 ## Language Features Currently Implemented
 
@@ -502,7 +504,7 @@ The `+` operator is implemented for matching types:
 
 ```mapple
 let str name = "Mapple";
-let str version = "v0.2.0";
+let str version = "v0.1.8";
 
 print("Current " + name.str + " version is " + version.str);
 ```
@@ -537,7 +539,7 @@ print("Age: " + age.str);
 - assignments: `w = count;`
 - arithmetic: `int + num` and `num + int` give `num`
 
-Widening is only checked, not converted. The generator emits the value as written, so `let num w = 5;` produces Python `w = 5` and `print(w)` shows `5`, not `5.0`. Use `.num` (`float(...)`) if you need an actual float. This is tracked as NEW-01.
+The analyzer marks every declaration or assignment that widens, and the generator wraps the value in `float(...)`. `let num w = 5;` produces Python `w = float(5)`, so `print(w)` shows `5.0`.
 
 No other implicit conversions exist. `num` into `int` is always an error.
 
@@ -670,7 +672,7 @@ ClassNode(Name, Body: ...)
 FuncNode(Name, Body: ...)
 ```
 
-Those placeholders are skipped by semantic analysis and code generation. The code generator raises an error if it encounters any non-string node without a registered generator, so new node types cannot be accidentally silenced.
+The semantic analyzer rejects these placeholders with `Not Implemented: Functions ('func') are not supported yet.` (or the same for classes), so a program that uses them stops before code generation. The code generator also raises an error if it meets any node without a registered generator, so new node types cannot be accidentally silenced.
 
 ### 5. AST Nodes
 
@@ -768,7 +770,7 @@ print("Hello World");
 
 ```mapple
 let str name = "Mapple";
-let str version = "v0.2.0";
+let str version = "v0.1.8";
 
 print("Current " + name.str + " version is " + version.str);
 ```
@@ -863,7 +865,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - Function parameters are not implemented.
 - Function calls are only meaningfully implemented for built-in `input`.
 - A user-defined function is never registered, so calling it (`f();`) fails with "used before declaration".
-- A `func` definition compiles without error and produces no output at all, and its body is not semantically checked.
+- A `func` definition is parsed and then rejected with `Not Implemented: Functions ('func') are not supported yet.` Its body is not checked.
 - `return` is tokenized but not parsed or generated (`return 5;` is a syntax error).
 - Parsed functions are placeholder strings, not real AST nodes.
 - Function bodies are not emitted as Python functions.
@@ -875,7 +877,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - Class blocks are partially parsed.
 - Parsed classes are placeholder strings, not real AST nodes.
 - Class bodies are not semantically modeled.
-- Class definitions are not emitted as Python classes. A `class` block compiles without error and produces no output, and its body is not semantically checked.
+- Class definitions are not emitted as Python classes. A `class` block is parsed and then rejected with `Not Implemented: Classes ('class') are not supported yet.`
 - There is no object construction, field access, method dispatch, inheritance, or visibility model.
 
 ### Arithmetic
@@ -894,7 +896,7 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 - Only `int`, `num`, and `str` are usable declaration types.
 - `char` literals can be used in expressions such as `print('x');`, but `char` is not a valid declaration type keyword, and a `char` cannot be assigned to a `str` variable or added to a `str`.
 - `bool` exists only as the result of `.bool`. There are no `true`/`false` literals and no `bool` declarations.
-- `int` to `num` widening is implemented, but the generated Python keeps the int (NEW-01).
+- `int` to `num` widening is implemented for declarations, assignments and arithmetic. The generated Python converts with `float(...)`.
 - There is no inference.
 - There are no nullable rules.
 - There are no generics.
@@ -931,14 +933,16 @@ Runtime errors from generated Python are not wrapped in a Mapple-specific diagno
 ### CLI And Installation
 
 - The CLI catches all exceptions and prints only the exception message.
-- `--doctor` can fail on Windows consoles that cannot encode emoji.
 - `install.bat` modifies user PATH with `setx`, which may duplicate entries or hit Windows PATH length behavior.
 - The macOS setup script is noted in project docs as needing fixes.
 - The Unix launcher uses `#!/bin/zsh`, so systems without `zsh` should invoke the compiler with `python3 src/main.py` or adjust the shebang.
 
 ### Testing
 
-- There is no automated test runner. Validation is manual through sample `.mp` files and `--show-python`.
+- `python tests/run_tests.py` compiles every `.mp` file in `examples/`, `tests/errors/` and `tests/pressure/` and compares the result (the generated Python, or the error message) with the recorded results in `tests/expected.json`. It exits with 1 if anything differs.
+- After an intentional compiler change, run `python tests/run_tests.py --update`, then read the diff of `tests/expected.json` before committing. Use `-k <text>` to run only matching tests.
+- The runner checks compilation only. It does not execute programs, so runtime behavior and `input()` are not covered.
+- Every file in `examples/` must compile and every file in `tests/errors/` must fail, independent of the recorded results.
 - `examples/` holds 10 happy-path programs. `tests/errors/` holds 10 programs that must fail (type errors, lexer errors, parser errors). `tests/pressure/` holds the pressure suite.
 - There are no unit tests for lexer, parser, semantic analyzer, code generator, or CLI in isolation.
 - There is no CI configuration.
@@ -1232,18 +1236,17 @@ Completion criteria:
 
 These items support the six focused phases and should be handled when they become necessary for the active phase:
 
-1. Add automated tests for lexer, parser, semantic analyzer, generator, and CLI behavior.
+1. Add unit tests for the lexer, parser, semantic analyzer, generator and CLI in isolation. (End-to-end compile tests exist in `tests/run_tests.py`.)
 2. Replace placeholder parser outputs with real AST nodes.
 3. Add proper source diagnostics with line and column reporting throughout all compiler phases.
 4. ~~Fix conversion table direction~~ — done (BUG-07). Add tests for every allowed and rejected conversion.
 5. ~~Decide whether semicolons are mandatory~~ — done (BUG-15). Semicolons are now mandatory on every statement.
 6. Implement operator precedence as soon as expressions grow beyond the current simple `+` behavior.
-7. Remove emoji from CLI output or explicitly configure UTF-8-safe output.
-8. Harden install scripts to avoid PATH duplication and shell-specific assumptions.
+7. Harden install scripts to avoid PATH duplication and shell-specific assumptions.
 
 ## Project Status
 
-Mapple v0.2.0 is best understood as a working educational compiler prototype for a small strict subset:
+Mapple v0.1.8 is best understood as a working educational compiler prototype for a small strict subset:
 
 - variable declarations and reassignment
 - string, integer, decimal and char literals

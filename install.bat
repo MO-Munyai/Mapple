@@ -1,6 +1,6 @@
 @echo off
 setlocal
-echo 🍎 Mapple v0.2.0 Installer
+echo 🍎 Mapple v0.1.8 Installer
 echo -----------------------
 
 :: 1. Check for Python
@@ -14,7 +14,7 @@ if %errorlevel% neq 0 (
 )
 
 :: 2. Version Check logic
-set "NEW_VER=0.2.0"
+set "NEW_VER=0.1.8"
 for /f "tokens=3" %%i in ('mppl --version 2^>nul') do set "INSTALLED_VER=%%i"
 
 if defined INSTALLED_VER (

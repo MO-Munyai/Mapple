@@ -43,8 +43,13 @@ class SemanticAnalyzer:
         return visitor(node)
 
     def generic_visit(self, node):
-        # If we encounter a string representation of a node (like placeholders used in parser)
-        if isinstance(node, str): return None
+        # The parser returns strings as placeholders for func/class blocks, which are not implemented yet.
+        if isinstance(node, str):
+            if node.startswith("FuncNode("):
+                raise Exception("Not Implemented: Functions ('func') are not supported yet.")
+            if node.startswith("ClassNode("):
+                raise Exception("Not Implemented: Classes ('class') are not supported yet.")
+            raise Exception("Not Implemented: This construct is not supported yet.")
         raise Exception(f"Semantic Error: No visit_{type(node).__name__} method defined.")
 
     # --- Visit Methods ---
@@ -59,6 +64,7 @@ class SemanticAnalyzer:
             init_type = self.visit(node.initializer)
             if init_type != node.var_type and not self._is_widening(init_type, node.var_type):
                 raise Exception(f"Type Mismatch: Cannot assign {init_type} to {node.var_type} variable '{node.name}'.")
+            node.widen = init_type != node.var_type
 
         self.symbol_table.define(node.name, node.var_type, initialized=node.initializer is not None)
         return node.var_type
@@ -110,6 +116,7 @@ class SemanticAnalyzer:
                 f"or convert with .{target_type}."
             )
 
+        node.widen = value_type != target_type
         self.symbol_table.mark_initialized(node.name)
         return target_type
 

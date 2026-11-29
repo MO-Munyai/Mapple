@@ -1,5 +1,5 @@
 #!/bin/bash
-echo "🍎 Mapple v0.2.0 Mac Installer"
+echo "🍎 Mapple v0.1.8 Mac Installer"
 echo "---------------------------"
 
 # 1. Python Check
